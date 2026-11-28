@@ -24,7 +24,7 @@ test('relay forwards session only to auth API, never to OECE, and fetches one pa
   if(calls.length===1){assert.equal(options.headers.Authorization,'Bearer secret-token');return Response.json({rol:'admin',activo:true});}
   assert.equal(new URL(url).hostname,'contratacionesabiertas.oece.gob.pe');
   assert.equal(new URL(url).searchParams.get('size'),'20');assert.equal(options.headers.Authorization,undefined);
-  assert.equal(options.redirect,'error');return Response.json({records:[{ocid:'sample'}],links:{next:'https://evil.example'}});
+  assert.equal(options.redirect,'manual');return Response.json({records:[{ocid:'sample'}],links:{next:'https://evil.example'}});
  }});
  const res=await handler(req('secret-token'));assert.equal(res.status,200);assert.equal((await res.json()).records.length,1);assert.equal(calls.length,2);
  assert.equal(res.headers.get('cache-control'),'no-store');
