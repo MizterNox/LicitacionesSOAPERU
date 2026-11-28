@@ -57,3 +57,9 @@ El 28/11/2026 se cargaron 20 procesos de prueba reales mediante este procedimien
 ## Resultado de prueba desde Cloudflare — fase 4
 Se probó un conector autenticado en Pages Functions. Tras corregir una incompatibilidad de redirect del runtime, la API oficial respondió HTTP 403 también desde Cloudflare. No se confirmó la causa del rechazo. El conector experimental se retiró; la importación directa desde Render sigue pendiente por HTTP 403.
 Los 20 procesos de la carga manual continúan disponibles. No se activaron tareas automáticas. Antes de migrar el backend por este motivo, hay que verificar que OECE permita el origen de red elegido u obtener indicaciones de acceso del proveedor.
+
+## Importación asistida por JSON — fase 5
+En Panel Admin → Sincronización SEACE, la sección Importar desde tu equipo permite abrir una muestra oficial de hasta 20 procesos, guardarla como JSON y subirla. No se realizan consultas externas desde Render al usar esta opción.
+El archivo debe incluir records[].compiledRelease (paquete oficial OCDS), máximo 20 procesos y 2 MiB. Se comprueba el rango de 0 a 30 días y la categoría seleccionados. Requiere administrador y se registra como MANUAL_JSON con el identificador del operador. Los datos del archivo son aportados por el administrador; la carga no verifica de nuevo su contenido con OECE.
+POST /api/v1/etl/import-json reutiliza la transacción, el control por OCID y la protección contra versiones antiguas. Los archivos inválidos se rechazan completos antes de abrir la transacción. El script scripts/fetch-oece-batch.mjs ahora incluye el campo records compatible con la carga web. Los archivos antiguos que solo contengan tenders normalizados no son compatibles.
+La importación directa /etl/trigger sigue pendiente por HTTP 403. El cron continúa apagado.

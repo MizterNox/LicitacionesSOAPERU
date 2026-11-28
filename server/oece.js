@@ -91,6 +91,7 @@ export function mergeBatch(state,batch,options,now=new Date()) {
   for(const raw of batch.records) {
     const item=normalizeRecord(raw,options,now);
     if(!item){result.total_invalidos++;continue;}
+    if(batch.method)item.import_method=batch.method;
     const idx=byId.get(item.ocid),old=idx===undefined?null:state.tenders[idx];
     if(old && (old.source!=='OECE_OCDS'||Date.parse(old.source_updated_at)>Date.parse(item.source_updated_at)||old.source_fingerprint===item.source_fingerprint)){
       result.total_ignorados++;continue;
@@ -100,4 +101,16 @@ export function mergeBatch(state,batch,options,now=new Date()) {
     result.total_guardados_db++;
   }
   return result;
+}
+
+// Files are supplied by an authenticated administrator, not fetched by the server.
+export function uploadedOeceBatch(payload,options,now=new Date()) {
+ const rows=payload?.records;
+ if(!Array.isArray(rows)||rows.length===0||rows.length>LIMITS.records)throw new ImportError('El archivo debe contener entre 1 y 20 records OCDS con compiledRelease.',422);
+ const bytes=Buffer.byteLength(JSON.stringify(rows),'utf8');
+ if(bytes>LIMITS.bytes)throw new ImportError('El archivo supera el límite de 2 MiB.',413);
+ try {
+  for(const row of rows)if(!normalizeRecord(row,options,now))throw Error('Invalid record');
+ } catch {throw new ImportError('El archivo contiene procesos inválidos o fuera del rango y objeto seleccionados.',422);}
+ return {records:rows,hasMore:Boolean(payload.links?.next||payload.has_more),bytes,method:'manual_json'};
 }

@@ -185,6 +185,7 @@ app.get(['/health', '/api/v1/health'], async (req,res) => {
   } catch { return res.status(503).json({status:'unhealthy',database_connected:false}); }
 });
 app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET}));
+app.post('/api/v1/etl/import-json', createManualImportHandler({pool,jwtSecret:JWT_SECRET,mode:'json'}));
 if (pool) app.use('/api', databaseMiddleware(pool));
 
 // =========================================================================
@@ -637,6 +638,8 @@ if (fs.existsSync(distDir)) {
 }
 
 app.use((error,req,res,next) => {
+  if(error.type==='entity.too.large')return res.status(413).json({detail:'El archivo supera el límite de 2 MiB.'});
+  if(error.type==='entity.parse.failed')return res.status(400).json({detail:'El contenido JSON no es válido.'});
   if (res.headersSent) return next(error);
   res.status(500).json({detail:'No se pudo completar la operación.'});
 });

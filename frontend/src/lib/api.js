@@ -267,6 +267,7 @@ export const adminApi = {
   getTiposConfig: (signal) => apiFetch('/api/v1/settings/tipos', { signal }),
   saveTiposConfig: (tipos_activos) =>
     apiFetch('/api/v1/settings/tipos', { method: 'POST', body: JSON.stringify({ tipos_activos }) }),
+  importOeceJson: (payload) => apiFetch('/api/v1/etl/import-json', { method: 'POST', body: JSON.stringify(payload) }),
   triggerEtl: (payload, sync = true) =>
     apiFetch('/api/v1/etl/trigger', { method: 'POST', params: { sync }, body: JSON.stringify(payload) }),
   recalculateScoring: (sync = true) =>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
-import {importOptions,fetchOecePage,normalizeRecord,mergeBatch,LIMITS} from './oece.js';
+import {importOptions,fetchOecePage,normalizeRecord,mergeBatch,LIMITS,uploadedOeceBatch} from './oece.js';
 import {createManualImportHandler} from './manualImport.js';
 import {filterAndSortTenders} from './store.js';
 const now=new Date('2026-11-28T20:00:00Z'), opts=importOptions({},now);
@@ -111,4 +111,35 @@ test('database commit failure never produces a successful response',async()=>{
  const db=mockDb({failCommit:true}),secret='test'.repeat(10),req={body:{},headers:{authorization:'Bearer '+jwt.sign({sub:'1',type:'access'},secret)}};
  const handler=createManualImportHandler({pool:db.pool,jwtSecret:secret,clock:()=>now,fetchPage:async()=>({records:[fixture()],bytes:100})});
  const res=response(db.events);await handler(req,res);assert.equal(res.code,503);assert.equal(res.data.status,undefined);assert.ok(db.events.includes('rollback'));
+});
+
+test('uploaded packages require 1..20 valid compiled records and enforce date/category limits',()=>{
+ const valid={records:[fixture()]};assert.equal(uploadedOeceBatch(valid,opts,now).method,'manual_json');
+ for(const pkg of [{},{records:[]},{records:Array(21).fill(fixture())},{records:[{}]},{tenders:[fixture()]}])assert.throws(()=>uploadedOeceBatch(pkg,opts,now),/archivo|procesos/);
+ const old=fixture();old.compiledRelease.tender.datePublished='2020-01-01T00:00:00Z';assert.throws(()=>uploadedOeceBatch({records:[old]},opts,now),/rango/);
+ assert.throws(()=>uploadedOeceBatch(valid,{...opts,target:'Obras'},now),/objeto/);
+ const huge=fixture();huge.compiledRelease.tender.description='x'.repeat(LIMITS.bytes);assert.throws(()=>uploadedOeceBatch({records:[huge]},opts,now),/2 MiB/);
+});
+test('JSON import authenticates and persists without consulting an upstream',async()=>{
+ const db=mockDb(),secret='test'.repeat(10);
+ const req={body:{package:{records:[fixture()]},max_pages:1},headers:{authorization:'Bearer '+jwt.sign({sub:'1',type:'access'},secret)}};
+ let count=0;
+ const handler=createManualImportHandler({pool:db.pool,jwtSecret:secret,clock:()=>now,mode:'json',fetchPage:async()=>{count++;throw Error('Must not fetch');}});
+ const res=response(db.events);await handler(req,res);
+ assert.equal(res.code,200);assert.equal(res.data.mode,'manual_json');assert.equal(count,0);
+ assert.ok(db.writes.some(w=>w.collection==='cronHistory'&&w.data.tipo_ejecucion==='MANUAL_JSON'&&w.data.ejecutado_por===1));
+ assert.ok(db.writes.some(w=>w.collection==='tenders'&&w.data.import_method==='manual_json'));
+ assert.ok(db.events.indexOf('commit')<db.events.indexOf('response'));
+});
+test('invalid upload is rejected before opening a transaction or writing anything',async()=>{
+ const db=mockDb(),secret='test'.repeat(10);
+ const req={body:{package:{records:Array(21).fill(fixture())}},headers:{authorization:'Bearer '+jwt.sign({sub:'1',type:'access'},secret)}};
+ const handler=createManualImportHandler({pool:db.pool,jwtSecret:secret,clock:()=>now,mode:'json'});
+ const res=response(db.events);await handler(req,res);
+ assert.equal(res.code,422);assert.equal(db.writes.length,0);assert.ok(!db.events.includes('begin'));
+});
+test('an uploaded replay does not duplicate or replace the same source version',()=>{
+ const state={tenders:[normalizeRecord(fixture(),opts,now)]};
+ const batch=uploadedOeceBatch({records:[fixture()]},opts,now);
+ const result=mergeBatch(state,batch,opts,now);assert.equal(result.total_ignorados,1);assert.equal(state.tenders.length,1);
 });

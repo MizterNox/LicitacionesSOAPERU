@@ -56,6 +56,9 @@ export default function AdminView() {
   const [syncTarget, setSyncTarget] = useState('todos')
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncFeedback, setSyncFeedback] = useState(null)
+  const [uploadedPackage, setUploadedPackage] = useState(null)
+  const [uploadLabel, setUploadLabel] = useState('')
+  const [uploadError, setUploadError] = useState('')
   const [isRecalculating, setIsRecalculating] = useState(false)
   const [recalcFeedback, setRecalcFeedback] = useState(null)
 
@@ -130,6 +133,48 @@ export default function AdminView() {
       setIsSyncing(false)
     }
   }
+
+  const handleJsonFile = async (event) => {
+    const file = event.target.files?.[0]
+    setUploadedPackage(null)
+    setUploadLabel('')
+    setUploadError('')
+    if (!file) return
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('El archivo supera 2 MiB.')
+      const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''))
+      if (!Array.isArray(data.records) || data.records.length < 1 || data.records.length > 20) {
+        throw new Error('Selecciona un JSON OCDS con entre 1 y 20 records. Los archivos masivos no son compatibles con esta fase.')
+      }
+      setUploadedPackage({records:data.records,links:data.links,has_more:data.has_more})
+      setUploadLabel(`${file.name} · ${data.records.length} procesos`)
+    } catch (error) { setUploadError(error.message || 'No se pudo leer el archivo JSON.') }
+  }
+
+  const handleImportJson = async () => {
+    if (!uploadedPackage || isSyncing) return
+    setIsSyncing(true)
+    setSyncFeedback(null)
+    setUploadError('')
+    try {
+      const data = await adminApi.importOeceJson({package:uploadedPackage,objeto:syncTarget === 'todos' ? 'Todos' : syncTarget,dias_atras:Number(syncDays),max_pages:1})
+      const r = data.resultado || {}
+      setSyncFeedback({type:'success',text:`Archivo procesado: ${r.total_nuevos || 0} nuevos, ${r.total_actualizados || 0} actualizados y ${r.total_ignorados || 0} sin cambios.`})
+      setUploadedPackage(null)
+      setUploadLabel('')
+      dispatch({type:'RETRY_FETCH'})
+      await loadAdminData()
+    } catch (error) { setUploadError(error.message || 'No se pudo importar el archivo.') }
+    finally { setIsSyncing(false) }
+  }
+
+  const sampleEnd = new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'})
+  const sampleStart = new Date(sampleEnd+'T12:00:00Z')
+  sampleStart.setUTCDate(sampleStart.getUTCDate()-Number(syncDays))
+  const sampleParams = new URLSearchParams({sourceId:'seace_v3',startDate:sampleStart.toISOString().slice(0,10),endDate:sampleEnd,size:'20',format:'json'})
+  const sourceCategory = {Servicios:'services',Bienes:'goods',Obras:'works'}[syncTarget]
+  if (sourceCategory) sampleParams.set('mainProcurementCategory',sourceCategory)
+  const sampleUrl = 'https://contratacionesabiertas.oece.gob.pe/api/v1/recordsAfter?'+sampleParams.toString()
 
   const handleRecalculateScoring = async () => {
     setIsRecalculating(true)
@@ -465,6 +510,20 @@ export default function AdminView() {
                       {isSyncing ? 'Sincronizando...' : 'Importar hasta 20 procesos'}
                     </button>
                   </div>
+
+                  <section className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3" aria-label="Importar archivo JSON de OECE">
+                    <h3 className="text-sm font-bold text-slate-900">Importar desde tu equipo</h3>
+                    <p className="text-xs text-slate-600">Usa esta opción si la consulta del servidor recibe 403. Abre la muestra oficial, guárdala como archivo JSON y cárgala aquí. Se aplican el rango de días y el objeto contractual seleccionados arriba.</p>
+                    <a className="text-xs font-bold text-blue-700 underline" href={sampleUrl} target="_blank" rel="noopener noreferrer">1. Abrir muestra oficial de hasta 20 procesos</a>
+                    <div>
+                      <label className="field-label mb-1" htmlFor="oece-json-file">2. Seleccionar archivo JSON (máximo 2 MiB)</label>
+                      <input id="oece-json-file" type="file" accept=".json,application/json" onChange={handleJsonFile} disabled={isSyncing} className="block w-full text-xs text-slate-600" />
+                    </div>
+                    {uploadLabel && <p className="text-xs text-slate-700">{uploadLabel}</p>}
+                    {uploadError && <p role="alert" className="text-xs font-semibold text-red-700">{uploadError}</p>}
+                    <button type="button" onClick={handleImportJson} disabled={!uploadedPackage || isSyncing} className="btn-primary text-xs">{isSyncing ? 'Procesando...' : '3. Importar archivo JSON'}</button>
+                    <p className="text-[11px] text-slate-500">Solo administradores. La carga queda registrada como manual y no programa consultas automáticas.</p>
+                  </section>
 
                   {/* Recálculo de Scoring */}
                   <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-brand-50/40 p-3 rounded-xl border border-brand-100">
