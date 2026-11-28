@@ -47,3 +47,9 @@ npm test
 npm run build
 Comprobar /api/v1/health (mode=postgresql), login, filtros y persistencia tras reiniciar.
 No guardar credenciales en Git ni variables VITE_.
+
+## Acceso alternativo manual — fase 3
+La consulta directa desde Render recibió HTTP 403 de OECE. La misma consulta desde el equipo local recibió HTTP 200. La causa exacta del rechazo sigue pendiente; no se ha configurado ningún proxy ni automatización.
+El script scripts/fetch-oece-batch.mjs exporta una página oficial validada de hasta 20 procesos, sin escribir en la base. Ejemplo: node scripts/fetch-oece-batch.mjs lote.json 7 Todos. El archivo de salida debe ser nuevo.
+El lote se revisa antes de cargarlo mediante una transacción por OCID, respetando versiones más recientes y registrando la operación como MANUAL_LOCAL. El script no importa a Supabase por sí solo.
+El 28/11/2026 se cargaron 20 procesos de prueba reales mediante este procedimiento; el API público devolvió 20 y el cron permaneció apagado. La importación en línea desde Render sigue pendiente.
