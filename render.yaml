@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: LicitacionesSOAPERU
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev --include-workspace-root --workspace=frontend
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.x
+      - key: SEED_DEMO_USERS
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: COOKIE_SAME_SITE
+        value: none

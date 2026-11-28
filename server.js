@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { connectDatabase, databaseMiddleware, requestStore } from './server/database.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -50,13 +51,16 @@ const REFRESH_COOKIE_PATH = '/api/v1/auth';
 const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 const DUMMY_HASH = bcrypt.hashSync('dummy_timing_protection_password', 10);
 
-const store = createStore({
+const fallbackStore = createStore({
   seedDemoUsers: SEED_DEMO_USERS,
   bootstrapAdmin:
     process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD
       ? { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }
       : null,
 });
+const pool = connectDatabase();
+if (pool) await pool.query('select 1 from licitlens.records limit 1');
+const store = requestStore(fallbackStore);
 const loginRateLimiter = createRateLimiter(5, 15 * 60 * 1000);
 const loginIpRateLimiter = createRateLimiter(20, 15 * 60 * 1000);
 const registerRateLimiter = createRateLimiter(10, 15 * 60 * 1000);
@@ -171,25 +175,22 @@ function requireAdmin(req, res, next) {
 // HEALTH CHECK
 // =========================================================================
 
-app.get(['/health', '/api/v1/health'], (req, res) => {
-  res.json({
-    status: 'healthy',
-    service: 'licitlens-api',
-    version: '1.3.0',
-    environment: NODE_ENV,
-    database_connected: true,
-    mode: 'in-memory',
-    cors_origins_configured: ALLOWED_ORIGINS.length,
-    demo_users_enabled: SEED_DEMO_USERS,
-    timestamp: new Date().toISOString(),
-  });
+app.get(['/health', '/api/v1/health'], async (req,res) => {
+  try {
+    if (pool) await pool.query('select 1 from licitlens.records limit 1');
+    return res.json({status:'healthy', service:'licitlens-api', environment:NODE_ENV,
+      database_connected:Boolean(pool), mode:pool ? 'postgresql' : 'in-memory',
+      demo_users_enabled:!pool && SEED_DEMO_USERS, timestamp:new Date().toISOString()});
+  } catch { return res.status(503).json({status:'unhealthy',database_connected:false}); }
 });
+if (pool) app.use('/api', databaseMiddleware(pool));
 
 // =========================================================================
 // AUTENTICACIÓN (/api/v1/auth/*)
 // =========================================================================
 
-app.post('/api/v1/auth/register', async (req, res) => {
+app.post('/api/v1/auth/register', async (req, res, next) => {
+  try {
   const ipKey = `register:${getClientIp(req)}`;
   const wait = registerRateLimiter.retryAfter(ipKey);
   if (wait) {
@@ -233,9 +234,11 @@ app.post('/api/v1/auth/register', async (req, res) => {
     token_type: 'bearer',
     user: serializeUser(newUser),
   });
+  } catch (error) { next(error); }
 });
 
-app.post('/api/v1/auth/login', async (req, res) => {
+app.post('/api/v1/auth/login', async (req, res, next) => {
+  try {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   const ip = getClientIp(req);
@@ -269,6 +272,7 @@ app.post('/api/v1/auth/login', async (req, res) => {
     token_type: 'bearer',
     user: serializeUser(user),
   });
+  } catch (error) { next(error); }
 });
 
 app.post('/api/v1/auth/refresh', verifyCookieCsrf, (req, res) => {
@@ -523,7 +527,7 @@ app.post('/api/v1/settings/tipos', requireAdmin, (req, res) => {
 app.get('/api/v1/cron/status', (req, res) => {
   return res.json({
     status: 'ok',
-    scheduler_activo: true,
+    scheduler_activo: false,
     horarios_programados: [
       '08:00, 10:00, 12:00, 14:00, 16:00, 18:00 (Lun-Sáb)',
       '02:00 AM (Consolidación diaria)',
@@ -573,6 +577,7 @@ app.get('/api/v1/etl/status', requireAdmin, (req, res) => {
 });
 
 app.post('/api/v1/etl/trigger', requireAdmin, (req, res) => {
+  if (pool) return res.status(501).json({ detail: 'La ingesta SEACE real todavía no está implementada.' });
   const objeto = String(req.body?.objeto || 'Servicios');
   const start = new Date();
   const matching = store.tenders.filter(
@@ -668,6 +673,13 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, HOST, () => {
+app.use((error,req,res,next) => {
+  if (res.headersSent) return next(error);
+  res.status(500).json({detail:'No se pudo completar la operación.'});
+});
+
+const server = app.listen(PORT, HOST, () => {
   console.log(`[LicitLens] Server running at http://${HOST}:${PORT}`);
 });
+
+process.on('SIGTERM', () => { server.close(async () => { if (pool) await pool.end(); process.exit(0); }); });

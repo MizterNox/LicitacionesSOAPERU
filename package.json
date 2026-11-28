@@ -12,14 +12,18 @@
     "build": "npm run build:frontend",
     "dev": "npm run build:frontend && node server.js",
     "start": "node server.js",
-    "test": "node --test server/scorer.test.js server/admin.test.js server/deploy.test.js",
-    "lint": "node --check server.js && node --check server/scorer.js && node --check server/seed.js && node --check server/store.js && node --check server/deployConfig.js"
+    "test": "node --test server/*.test.js",
+    "lint": "node --check server.js && node --check server/scorer.js && node --check server/seed.js && node --check server/store.js && node --check server/deployConfig.js && node --check server/database.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "pg": "8.16.3",
     "xlsx": "^0.18.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
