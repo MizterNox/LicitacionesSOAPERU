@@ -50,7 +50,7 @@ export default function App() {
         if (filters.estado === 'Vigente') {
           params.append('vigentes', 'true')
         } else if (filters.estado === 'Finalizado') {
-          params.append('vigentes', 'false')
+          params.append('estado', 'Finalizado')
         }
 
         // Tipo objeto (Servicios, Bienes, Obras, todos)

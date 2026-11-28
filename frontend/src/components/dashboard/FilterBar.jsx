@@ -388,7 +388,7 @@ export default function FilterBar() {
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-slate-200/60 pt-2 text-[11px] text-slate-400">
             <span>Base de datos oficial de contrataciones del Estado (SEACE / OECE)</span>
-            <span>{convocatorias.length} procesos vigentes</span>
+            <span>{convocatorias.length} procesos en vista</span>
           </div>
           <div className="mt-3 pt-2 border-t border-slate-200 sm:hidden">
             <button

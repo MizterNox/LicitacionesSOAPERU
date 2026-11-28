@@ -33,7 +33,7 @@ export default function Topbar() {
           const fStr = d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' })
           const hStr = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })
           const g = lastRun.total_guardados != null ? ` · ${lastRun.total_guardados} reg.` : ''
-          return `Actualizado: ${fStr} ${hStr}${g}`
+          return `Última consulta: ${fStr} ${hStr}${g}`
         } catch {
           return 'Sin sincronización SEACE registrada'
         }

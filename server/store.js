@@ -71,6 +71,8 @@ export function filterAndSortTenders(allTenders, params = {}) {
       if (String(t.estado || '').toLowerCase().includes('vigente')) return false;
     }
 
+    if (params.estado && !['todos','all'].includes(String(params.estado).toLowerCase()) && t.estado !== params.estado) return false;
+
     // 3. Tipo de objeto (Servicios / Bienes / Obras)
     const tipo = String(params.tipo || '').trim();
     if (tipo && !['todos', 'all'].includes(tipo.toLowerCase())) {

@@ -15,14 +15,14 @@ export const DEFAULT_FILTERS = {
   tipo: 'Todos', // 'Todos' | 'LP' | 'CP' | 'MS' | 'AS' | 'MC'
   entidad: 'todas',
   region: 'todas',
-  estado: 'Vigente', // 'todos' | 'Vigente' | 'Finalizado'
-  tipoObjeto: 'Servicios', // 'Servicios' por defecto para foco TI
+  estado: 'todos', // 'todos' | 'Vigente' | 'Finalizado'
+  tipoObjeto: 'todos', // 'Servicios' por defecto para foco TI
   rubro: 'todos',
   valorMin: '',
   valorMax: '',
   plazo: 'todas', // 'todas' | '48h' | '7d' | '30d'
   fecha: 'todos',
-  soloMenores: true, // Por defecto: contrataciones menores <= 8 UIT (S/ 42,800)
+  soloMenores: false, // Por defecto: contrataciones menores <= 8 UIT (S/ 42,800)
   primaryTag: 'todas',
   soloRelevantesTI: false,
 }

@@ -32,7 +32,11 @@ El adaptador carga los registros por petición y conserva los filtros y reglas e
 Las escrituras se serializan con un bloqueo transaccional; se guardan filas modificadas antes de responder.
 Es adecuado como primera versión interna con pocos datos. Para grandes volúmenes hay que trasladar filtros, métricas y paginación a consultas SQL e índices específicos.
 La base empieza vacía; no se cargan usuarios ni licitaciones de ejemplo.
-La ingesta SEACE real, envío de correos y cron no están implementados. El endpoint de ingesta devuelve 501 y cron declara inactivo.
+La importación manual OECE está disponible en Panel Admin → Sincronización SEACE. Consulta una sola página (máximo 20 procesos) con un rango de 0 a 30 días, timeout de 12 segundos y máximo 2 MiB. No descarga documentos ni sigue paginación. Espera 60 segundos entre ejecuciones; el cooldown de esta fase es por instancia y se reinicia al desplegar.
+El cron y el envío de correos siguen sin implementar.
+Las fechas y el estado desconocidos no se inventan. El monto PEN se toma de la fuente o de su conversión oficial; cero se muestra como no disponible. Los filtros iniciales muestran todos los estados y montos, dado que esta fuente no garantiza cobertura de contrataciones menores.
+Cada importación registra nuevos, actualizados, descartados y sin cambios. El OCID identifica procesos; no se sobrescriben versiones más recientes ni registros de otra fuente. Los errores de consulta se registran sin insertar procesos. La llamada HTTP ocurre fuera de la transacción de escritura.
+En fase 3 se podrá incorporar cursor incremental, límites persistentes entre instancias y automatización solo si se solicita. El endpoint de ingesta devuelve 501 y cron declara inactivo.
 Render Free se suspende después de 15 minutos sin tráfico y puede tardar cerca de un minuto en responder al reactivarse.
 Registrar la cuenta de administrador y asignar su rol desde una conexión de mantenimiento; el registro público siempre crea usuarios normales.
 

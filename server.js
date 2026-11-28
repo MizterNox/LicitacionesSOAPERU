@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { createManualImportHandler } from './server/manualImport.js';
 import { connectDatabase, databaseMiddleware, requestStore } from './server/database.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -183,6 +184,7 @@ app.get(['/health', '/api/v1/health'], async (req,res) => {
       demo_users_enabled:!pool && SEED_DEMO_USERS, timestamp:new Date().toISOString()});
   } catch { return res.status(503).json({status:'unhealthy',database_connected:false}); }
 });
+app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET}));
 if (pool) app.use('/api', databaseMiddleware(pool));
 
 // =========================================================================
@@ -352,7 +354,7 @@ app.get('/api/licitaciones/export', (req, res) => {
 app.get('/api/licitaciones', (req, res) => {
   const params = {
     ...req.query,
-    vigentes: req.query.vigentes === undefined ? true : req.query.vigentes,
+    vigentes: req.query.vigentes,
   };
   const results = filterAndSortTenders(store.tenders, params);
   return res.json(results);
@@ -574,45 +576,6 @@ app.get('/api/v1/etl/config-options', requireAdmin, (req, res) => {
 
 app.get('/api/v1/etl/status', requireAdmin, (req, res) => {
   return res.json(store.ultimoEstadoEtl);
-});
-
-app.post('/api/v1/etl/trigger', requireAdmin, (req, res) => {
-  if (pool) return res.status(501).json({ detail: 'La ingesta SEACE real todavía no está implementada.' });
-  const objeto = String(req.body?.objeto || 'Servicios');
-  const start = new Date();
-  const matching = store.tenders.filter(
-    (t) => objeto === 'Todos' || t.tipo_objeto === objeto,
-  );
-
-  const entry = {
-    id: store.nextCronId(),
-    iniciado_en: start.toISOString(),
-    finalizado_en: new Date(start.getTime() + 650).toISOString(),
-    tipo_ejecucion: 'MANUAL_SYNC',
-    estado: 'COMPLETED',
-    objetos_procesados: [objeto],
-    total_extraidos: matching.length,
-    total_guardados: 0,
-    total_ignorados: matching.length,
-    duracion_segundos: 0.65,
-    error: null,
-  };
-  store.cronHistory.unshift(entry);
-
-  const resultado = {
-    total_extraidos: matching.length,
-    total_guardados_db: 0,
-    total_ignorados: matching.length,
-    nuevos_ocids: [],
-  };
-  store.ultimoEstadoEtl = {
-    status: 'completed',
-    ultima_ejecucion: entry.finalizado_en,
-    resultado,
-    error: null,
-  };
-
-  return res.json({ status: 'success', mode: 'sync', resultado });
 });
 
 app.post('/api/v1/etl/recalculate-scoring', requireAdmin, (req, res) => {

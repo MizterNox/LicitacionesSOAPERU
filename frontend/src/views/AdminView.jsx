@@ -53,7 +53,6 @@ export default function AdminView() {
 
   // ETL & Scoring
   const [syncDays, setSyncDays] = useState(7)
-  const [syncPages, setSyncPages] = useState(2)
   const [syncTarget, setSyncTarget] = useState('todos')
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncFeedback, setSyncFeedback] = useState(null)
@@ -119,26 +118,11 @@ export default function AdminView() {
     setIsSyncing(true)
     setSyncFeedback(null)
     try {
-      const targets = syncTarget === 'todos' ? (tipos.length ? tipos : ['Servicios', 'Bienes']) : [syncTarget]
-      let totalNuevos = 0
-      let totalIgnorados = 0
-
-      for (const t of targets) {
-        const data = await adminApi.triggerEtl({
-          objeto: t,
-          estado: 'Vigente',
-          dias_atras: Number(syncDays),
-          max_pages: Number(syncPages),
-        })
-        const r = data?.resultado || {}
-        totalNuevos += r.total_guardados_db || 0
-        totalIgnorados += r.total_ignorados || 0
-      }
-
-      setSyncFeedback({
-        type: 'success',
-        text: `Sincronización completada: +${totalNuevos} nuevas convocatorias (${totalIgnorados} existentes preservadas).`,
-      })
+      const data = await adminApi.triggerEtl({objeto: syncTarget === 'todos' ? 'Todos' : syncTarget, dias_atras: Number(syncDays), max_pages: 1})
+      const r = data?.resultado || {}
+      setSyncFeedback({type:'success',text:
+        `Consulta completada: ${r.total_nuevos || 0} nuevos, ${r.total_actualizados || 0} actualizados, ${r.total_ignorados || 0} sin cambios y ${r.total_invalidos || 0} descartados.${r.hay_mas ? ' Hay más procesos; esta consulta solo revisó hasta 20.' : ''}`})
+      dispatch({type:'RETRY_FETCH'})
       await loadAdminData()
     } catch (err) {
       setSyncFeedback({ type: 'error', text: err.message || 'Error durante la sincronización SEACE.' })
@@ -412,11 +396,11 @@ export default function AdminView() {
                         Sincronización Manual con SEACE
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Extrae convocatorias vigentes desde la API oficial de Contrataciones Abiertas sin sobreescribir registros existentes.
+                        Consulta hasta 20 procesos oficiales por ejecución. La vigencia y el monto solo se muestran cuando pueden confirmarse.
                       </p>
                     </div>
                     <span className="chip bg-brand-50 text-brand-700 font-semibold text-[11px]">
-                      Carga Incremental
+                      Hasta 20 procesos
                     </span>
                   </div>
 
@@ -436,16 +420,8 @@ export default function AdminView() {
                     </div>
 
                     <div>
-                      <label className="field-label mb-1">Volumen / Páginas</label>
-                      <select
-                        value={syncPages}
-                        onChange={(e) => setSyncPages(Number(e.target.value))}
-                        className="field h-9 text-xs font-medium"
-                      >
-                        <option value={2}>2 páginas (~40 convocatorias)</option>
-                        <option value={1}>1 página (~20 convocatorias)</option>
-                        <option value={4}>4 páginas (~80 convocatorias)</option>
-                      </select>
+                      <p className="field-label mb-1">Límite por ejecución</p>
+                      <p className="text-xs text-slate-600">Una página · hasta 20 procesos · espera de 1 minuto entre consultas.</p>
                     </div>
 
                     <div>
@@ -455,7 +431,7 @@ export default function AdminView() {
                         onChange={(e) => setSyncTarget(e.target.value)}
                         className="field h-9 text-xs font-medium"
                       >
-                        <option value="todos">Todos los rubros activos</option>
+                        <option value="todos">Todos los objetos contractuales</option>
                         <option value="Servicios">Solo Servicios</option>
                         <option value="Bienes">Solo Bienes</option>
                         <option value="Obras">Solo Obras</option>
@@ -477,7 +453,7 @@ export default function AdminView() {
 
                   <div className="pt-2 flex items-center justify-between border-t border-slate-100">
                     <span className="text-[11px] text-slate-400">
-                      Preserva automáticamente licitaciones existentes sin cambios.
+                      Actualiza versiones recientes y evita duplicados por proceso.
                     </span>
                     <button
                       type="button"
@@ -486,7 +462,7 @@ export default function AdminView() {
                       className="btn-primary text-xs"
                     >
                       <Icon name="sparkles" className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                      {isSyncing ? 'Sincronizando...' : 'Iniciar Sincronización Ahora'}
+                      {isSyncing ? 'Sincronizando...' : 'Importar hasta 20 procesos'}
                     </button>
                   </div>
 
@@ -535,18 +511,18 @@ export default function AdminView() {
                       </h2>
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Activo
+                        Desactivado
                       </span>
                     </div>
 
                     <div className="mt-3 space-y-2 text-xs">
                       <div className="flex justify-between py-1 border-b border-slate-50">
                         <span className="text-slate-500">Horarios diarios:</span>
-                        <span className="font-semibold text-slate-800">14:00 PM y 02:00 AM</span>
+                        <span className="font-semibold text-slate-800">Sin tareas programadas</span>
                       </div>
                       <div className="flex justify-between py-1 border-b border-slate-50">
                         <span className="text-slate-500">Protección de datos:</span>
-                        <span className="font-semibold text-emerald-700">Sin sobreescrituras</span>
+                        <span className="font-semibold text-emerald-700">Evita duplicados</span>
                       </div>
                       <div className="flex justify-between py-1">
                         <span className="text-slate-500">Última ejecución:</span>
@@ -565,7 +541,7 @@ export default function AdminView() {
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-500 leading-relaxed border border-slate-100">
-                    Las ejecuciones automáticas consolidan las convocatorias del día sin intervención manual.
+                    Las consultas se ejecutan únicamente al pulsar el botón de importación. La automatización queda para una fase posterior.
                   </div>
                 </div>
               </div>
