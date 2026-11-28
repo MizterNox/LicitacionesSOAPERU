@@ -13,35 +13,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Consultar un solo registro publico sin reintentos
+      - name: Comparar documentacion y records oficiales
         shell: bash
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const end=new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
           const start=new Date(end+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-7);
-          const url=new URL('https://contratacionesabiertas.oece.gob.pe/api/v1/recordsAfter');
-          url.search=new URLSearchParams({sourceId:'seace_v3',startDate:start.toISOString().slice(0,10),endDate:end,size:'1',format:'json'});
-          let report;
-          try {
-            const r=await fetch(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+          const records=new URL('https://contratacionesabiertas.oece.gob.pe/api/v1/records');
+          records.search=new URLSearchParams({sourceId:'seace_v3',startDate:start.toISOString().slice(0,10),endDate:end,page:'1',order:'desc',format:'json'});
+          const reports=[];
+          for(const [kind,url] of [['documentation','https://contratacionesabiertas.oece.gob.pe/api'],['documented_records',records.href]]){
+           let report={kind};
+           try {
+            const r=await fetch(url,{headers:{Accept:kind==='documentation'?'text/html':'application/json','User-Agent':'LicitLens/1.2'},redirect:'error',signal:AbortSignal.timeout(20000)});
             const reader=r.body.getReader(),chunks=[];let bytes=0;
-            try {
-              while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>1024*1024)throw Error('Respuesta mayor de 1 MiB');chunks.push(value);}
-            }finally{await reader.cancel().catch(()=>{});}
+            try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>2*1024*1024)throw Error('Respuesta mayor de 2 MiB');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
             const text=Buffer.concat(chunks).toString('utf8');
-            report={http:r.status,content_type:r.headers.get('content-type'),bytes,request_id:r.headers.get('x-request-id'),cf_ray:r.headers.get('cf-ray')};
-            if(r.ok && report.content_type?.includes('json')){
-              const data=JSON.parse(text);
-              report.records=Array.isArray(data.records)?data.records.length:null;
-              report.accessible=Array.isArray(data.records)&&data.records.length<=1;
-            }else{
-              report.accessible=false;
-              report.error_title=(text.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]||'').slice(0,160);
-              report.error_excerpt=text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
-            }
-          }catch(e){report={accessible:false,error:e.message};}
-          console.log(JSON.stringify(report));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Acceso OECE\n\nUna consulta, máximo un registro, sin credenciales ni base de datos.\n\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
-          if(!report.accessible)process.exitCode=1;
+            Object.assign(report,{http:r.status,content_type:r.headers.get('content-type'),bytes,server:r.headers.get('server'),request_id:r.headers.get('x-request-id'),cf_ray:r.headers.get('cf-ray')});
+            if(r.ok){
+             if(kind==='documented_records'){const data=JSON.parse(text);report.records=Array.isArray(data.records)?data.records.length:null;report.accessible=Array.isArray(data.records)&&data.records.length<=20;}
+             else report.accessible=text.includes('<html')||text.includes('<!doctype');
+            }else{report.accessible=false;report.error_excerpt=text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240);}
+           }catch(e){Object.assign(report,{accessible:false,error:e.message});}
+           reports.push(report);
+          }
+          console.log(JSON.stringify(reports));
+          if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Comparación de acceso OECE\n\nDos consultas públicas, sin reintentos, sin credenciales y sin escrituras.\n\n```json\n'+JSON.stringify(reports,null,2)+'\n```\n');
+          if(reports.some(r=>!r.accessible))process.exitCode=1;
           NODE
