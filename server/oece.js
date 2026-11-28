@@ -1,11 +1,8 @@
 import crypto from 'node:crypto';
 import { scoreTender } from './scorer.js';
 
-export const LIMITS = Object.freeze({ records:20, bytes:2*1024*1024, timeout:12000, cooldown:60000 });
-const categories = {Servicios:'services',Bienes:'goods',Obras:'works'};
-export class ImportError extends Error {
-  constructor(message,status=502){super(message);this.status=status;}
-}
+import {OECE_LIMITS as LIMITS, OECE_CATEGORIES as categories, ImportError, officialOeceUrl, readOeceResponse} from '../frontend/src/lib/oece-http.js';
+export {LIMITS,ImportError};
 export function importOptions(body={},now=new Date()) {
   const days=Number(body.dias_atras ?? 7);
   const target=body.objeto ?? 'Todos';
@@ -17,25 +14,17 @@ export function importOptions(body={},now=new Date()) {
   return {startDate:start.toISOString().slice(0,10),endDate:end,target};
 }
 export async function fetchOecePage(options,{fetchImpl=fetch}={}) {
-  const url=new URL('https://contratacionesabiertas.oece.gob.pe/api/v1/recordsAfter');
-  url.search=new URLSearchParams({sourceId:'seace_v3',startDate:options.startDate,endDate:options.endDate,size:String(LIMITS.records),format:'json',
-    ...(categories[options.target]?{mainProcurementCategory:categories[options.target]}:{})}).toString();
-  let response,reader;
-  try {
-    response=await fetchImpl(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(LIMITS.timeout)});
-    if(!response.ok)throw new ImportError('OECE respondió HTTP '+response.status+'. No se importaron datos.');
-    if(!response.headers.get('content-type')?.includes('json'))throw new ImportError('OECE no devolvió JSON.');
-    if(Number(response.headers.get('content-length'))>LIMITS.bytes)throw new ImportError('La respuesta de OECE excede el límite de 2 MiB.');
-    reader=response.body.getReader();let bytes=0;const chunks=[];
-    while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;
-      if(bytes>LIMITS.bytes)throw new ImportError('La respuesta de OECE excede el límite de 2 MiB.');chunks.push(value);}
-    const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!Array.isArray(data.records)||data.records.length>LIMITS.records)throw new ImportError('OECE devolvió una página inválida o mayor de 20 procesos.');
-    return {records:data.records,hasMore:Boolean(data.links?.next),bytes,sourceUrl:url.toString()};
-  } catch(e) {
-    if(e instanceof ImportError)throw e;
-    throw new ImportError('No se pudo consultar OECE dentro del límite de 12 segundos o la respuesta fue inválida.');
-  } finally { await reader?.cancel().catch(()=>{}); }
+ const url=officialOeceUrl(options);
+ try {const r=await fetchImpl(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(LIMITS.timeout)});
+ return {...await readOeceResponse(r),sourceUrl:url.toString()};}
+ catch(e){if(e instanceof ImportError)throw e;throw new ImportError('No se pudo consultar OECE dentro del tiempo permitido.');}
+}
+export async function fetchOeceViaCloudflare(options,{accessToken,fetchImpl=fetch}={}) {
+ if(!accessToken)throw new ImportError('Se requiere una sesión administradora.',401);
+ const url=new URL('https://licitacionessoaperu.pages.dev/api/oece');url.search=new URLSearchParams(options).toString();
+ try {const response=await fetchImpl(url,{headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+ return {...await readOeceResponse(response),sourceUrl:officialOeceUrl(options).toString(),via:'cloudflare'};}
+ catch(e){if(e instanceof ImportError)throw e;throw new ImportError('No se pudo completar la conexión con Cloudflare.');}
 }
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
 const positive=value=>typeof value==='number' && Number.isFinite(value) && value>0 ? value : null;
@@ -86,7 +75,7 @@ export function normalizeRecord(record,options,now=new Date()) {
 }
 export function mergeBatch(state,batch,options,now=new Date()) {
   const result={total_extraidos:batch.records.length,total_guardados_db:0,total_nuevos:0,total_actualizados:0,total_ignorados:0,total_invalidos:0,
-    nuevos_ocids:[],hay_mas:batch.hasMore,limite:LIMITS.records,paginas:1,bytes:batch.bytes,fecha_desde:options.startDate,fecha_hasta:options.endDate};
+    nuevos_ocids:[],conexion:batch.via||'directa',hay_mas:batch.hasMore,limite:LIMITS.records,paginas:1,bytes:batch.bytes,fecha_desde:options.startDate,fecha_hasta:options.endDate};
   const byId=new Map(state.tenders.map((t,i)=>[t.ocid,i]));
   for(const raw of batch.records) {
     const item=normalizeRecord(raw,options,now);

@@ -53,3 +53,8 @@ La consulta directa desde Render recibió HTTP 403 de OECE. La misma consulta de
 El script scripts/fetch-oece-batch.mjs exporta una página oficial validada de hasta 20 procesos, sin escribir en la base. Ejemplo: node scripts/fetch-oece-batch.mjs lote.json 7 Todos. El archivo de salida debe ser nuevo.
 El lote se revisa antes de cargarlo mediante una transacción por OCID, respetando versiones más recientes y registrando la operación como MANUAL_LOCAL. El script no importa a Supabase por sí solo.
 El 28/11/2026 se cargaron 20 procesos de prueba reales mediante este procedimiento; el API público devolvió 20 y el cron permaneció apagado. La importación en línea desde Render sigue pendiente.
+
+## Conector de Cloudflare — fase 4
+La importación online consulta una ruta fija /api/oece de Pages Functions. Esa función comprueba el token de acceso con el endpoint /api/v1/auth/me de Render y exige una cuenta admin activa antes de consultar la URL oficial fija. No recibe claves de PostgreSQL ni firma sesiones.
+Solo /api/oece activa Functions según _routes.json; los archivos estáticos conservan su entrega estática.
+El límite continúa siendo 20 procesos, una página, 2 MiB y sin reintentos. La función no expone un proxy de URL arbitraria y nunca envía el token a OECE. El cliente local conserva el acceso directo para diagnóstico. La estabilidad del acceso a OECE requiere verificación desde la infraestructura desplegada.

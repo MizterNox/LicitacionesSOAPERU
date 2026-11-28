@@ -1,19 +1,19 @@
 import jwt from 'jsonwebtoken';
 import { hydrate,records,persist } from './database.js';
-import { ImportError,LIMITS,importOptions,fetchOecePage,mergeBatch } from './oece.js';
+import { ImportError,LIMITS,importOptions,fetchOeceViaCloudflare,mergeBatch } from './oece.js';
 
-export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePage,clock=()=>new Date()}) {
+export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOeceViaCloudflare,clock=()=>new Date()}) {
  let busy=false,nextAllowed=0;
  return async (req,res) => {
   if(!pool)return res.status(503).json({detail:'La importación requiere PostgreSQL.'});
-  let userId,options;
+  let userId,options,accessToken;
   const authorize=async(db)=>{
    const {rows}=await db.query("select data->>'rol' as rol,data->>'activo' as activo from licitlens.records where collection='users' and id=$1",[userId]);
    if(!rows.length||rows[0].activo!=='true')throw new ImportError('Sesión no válida.',401);
    if(rows[0].rol!=='admin')throw new ImportError('Se requieren privilegios de administrador.',403);
   };
   try {
-   const token=String(req.headers.authorization||'').replace(/^Bearer /,'');
+   const token=String(req.headers.authorization||'').replace(/^Bearer /,'');accessToken=token;
    let decoded;
    try{decoded=jwt.verify(token,jwtSecret);}catch{throw new ImportError('No autenticado.',401);}
    if(decoded.type!=='access'||!/^\d+$/.test(decoded.sub))throw new ImportError('Token no válido.',401);
@@ -24,7 +24,7 @@ export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePag
   }catch(e){return res.status(e instanceof ImportError?e.status:503).json({detail:e instanceof ImportError?e.message:'No se pudo validar la cuenta.'});}
   busy=true;const started=clock();nextAllowed=started.getTime()+LIMITS.cooldown;
   let batch,failure;
-  try{batch=await fetchPage(options);}catch(e){failure=e instanceof ImportError?e:new ImportError('No se pudo consultar OECE.');}
+  try{batch=await fetchPage(options,{accessToken});}catch(e){failure=e instanceof ImportError?e:new ImportError('No se pudo consultar OECE.');}
   let client;
   try{
    // The HTTP call is finished. Only database work occurs inside this transaction.
