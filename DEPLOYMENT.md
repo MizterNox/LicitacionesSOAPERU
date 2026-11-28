@@ -77,3 +77,12 @@ El primer comando comprueba una página sin iniciar sesión ni enviar datos. El 
 Los argumentos son días (0–30, por defecto 7) y categoría (Todos, Servicios, Bienes u Obras). Se realiza una sola consulta OECE de hasta 20 procesos y 2 MiB; no hay paginación, reintentos ni tareas programadas. Si no hay procesos, termina sin pedir credenciales. Si falla OECE, termina antes de iniciar sesión.
 La carga se registra como MANUAL_JSON y conserva la validación por OCID y versiones del servidor. Esperar 60 segundos entre cargas. Si se pierde la respuesta al enviar, revisar primero el historial: la base podría haber confirmado la operación. Render Free puede tardar al despertar; el inicio de sesión permite hasta 90 segundos.
 Esta solución depende de que OECE permita consultas desde la conexión del operador y de que su equipo esté encendido. El botón de consulta desde Render continúa sujeto al rechazo externo; para ingesta desatendida en la nube se necesita aclarar el acceso con OECE o probar un origen permitido antes de migrar.
+
+## Ejecución local completa — fase 8
+La comparación desde GitHub del 28/11/2026 recibió HTTP 403 tanto en /api como en /api/v1/records. Una cabecera User-Agent identificativa breve tampoco resolvió el acceso desde la nube. No se confirmó la regla que rechaza esas consultas. Se conserva la fuente oficial OECE y los despliegues existentes.
+
+La alternativa local sirve el frontend y el backend en http://127.0.0.1:3000, con HOST=127.0.0.1. El frontend local utiliza rutas del mismo origen; no envía sus solicitudes al backend de Render. La base sigue siendo Supabase: se conserva la cuenta administradora y los registros existentes. Requiere Internet para Supabase y OECE.
+
+En este equipo, .env.local-run contiene la configuración privada de ejecución y está ignorado por Git. No lo publicar ni copiar a variables VITE_. El comando npm run build:local compila el frontend local usando directamente la configuración Vite existente y fuerza VITE_API_URL vacío. Después, npm run start:local inicia el servidor con ese archivo de entorno. Node.js 22 o superior. Para una instalación nueva se requiere npm ci y configurar su propio archivo privado.
+
+Prueba real: /api/v1/health devolvió healthy, database_connected=true, mode=postgresql y demo_users_enabled=false. La importación directa POST /api/v1/etl/trigger devolvió HTTP 200: 20 extraídos, 0 nuevos, 0 actualizados, 20 sin cambios y 0 inválidos. No se usó la carga JSON para esta prueba. El cron continúa apagado.
