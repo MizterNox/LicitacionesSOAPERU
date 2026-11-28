@@ -5,6 +5,37 @@ Plataforma web empresarial full-stack diseñada para la captura, procesamiento, 
 
 ---
 
+## Despliegue Rápido en Cloudflare Pages + Backend API
+
+### 1. Frontend en Cloudflare Pages (Gratis, CDN global + SSL)
+Conecta este repositorio de GitHub en **Cloudflare Dashboard → Workers & Pages → Create → Pages** con estos parámetros exactos:
+
+| Parámetro | Valor |
+| :--- | :--- |
+| **Root directory (Directorio raíz)** | `frontend` |
+| **Build command (Comando de compilación)** | `npm run build` |
+| **Build output directory (Salida)** | `dist` |
+| **Variable de entorno** | `VITE_API_URL=https://api.tudominio.pe` |
+
+El build incluye automáticamente las reglas SPA (`_redirects`) y cabeceras de seguridad (`_headers`) para que rutas como `/dashboard`, `/admin`, `/config` y `/licitaciones/:ocid` carguen sin errores `404`.
+
+### 2. Backend API en Railway, Render o Google Cloud Run
+- **Start command:** `npm start` (`node server.js`)
+- **Health check:** `GET /api/v1/health`
+- **Variables mínimas de producción:**
+  - `NODE_ENV=production`
+  - `JWT_SECRET_KEY=<secreto-aleatorio-de-al-menos-32-caracteres>`
+  - `FRONTEND_ORIGINS=https://app.tudominio.pe,https://tu-proyecto.pages.dev,https://*.tu-proyecto.pages.dev`
+  - `SEED_DEMO_USERS=false` (opcional: define `ADMIN_EMAIL` y `ADMIN_PASSWORD` para el administrador inicial)
+  - Si usas dominio propio compartido (`app.tudominio.pe` + `api.tudominio.pe`): `COOKIE_DOMAIN=.tudominio.pe` y `COOKIE_SAME_SITE=lax`
+
+### 3. Stack Objetivo de Expansión (Persistencia + PDFs/Imágenes)
+- **Base de datos:** PostgreSQL gestionado (**Neon** o **Supabase** vía `DATABASE_URL`).
+- **Archivos de bases (PDF e imágenes):** **Cloudflare R2** (0 costo de egress).
+- **IA Multimodal:** Google Gemini en servidor (`@google/genai`, modelo `gemini-4-hydrogen`).
+
+---
+
 ## Índice
 1. [Características Principales](#características-principales)
 2. [Arquitectura y Stack Tecnológico](#arquitectura-y-stack-tecnológico)

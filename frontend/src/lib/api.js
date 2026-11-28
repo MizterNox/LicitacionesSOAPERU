@@ -3,18 +3,24 @@
  * Gestiona URL base, serialización de parámetros, timeout y cabeceras.
  */
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || ''
 
-export const TOKEN_STORAGE_KEY = 'access_token'
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired'
 
 // Endpoints que nunca deben disparar el refresco automático (evita bucles infinitos)
 const AUTH_NO_RETRY = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh', '/api/v1/auth/logout']
 
+// Token de acceso mantenido únicamente en memoria (la persistencia entre recargas usa cookie HttpOnly)
+let memoryAccessToken = null
+
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_STORAGE_KEY),
-  set: (t) => (t ? localStorage.setItem(TOKEN_STORAGE_KEY, t) : localStorage.removeItem(TOKEN_STORAGE_KEY)),
-  clear: () => localStorage.removeItem(TOKEN_STORAGE_KEY),
+  get: () => memoryAccessToken,
+  set: (t) => {
+    memoryAccessToken = t || null
+  },
+  clear: () => {
+    memoryAccessToken = null
+  },
 }
 
 /**
@@ -38,18 +44,25 @@ let refreshPromise = null
  * Renueva el access token usando la cookie httpOnly del refresh token.
  * Devuelve el payload ({ access_token, user }) o null si la sesión caducó.
  */
-export function refreshAccessToken() {
+export function refreshAccessToken({ silent = false } = {}) {
   if (!refreshPromise) {
-    refreshPromise = fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+    const qs = silent ? '?silent=1' : ''
+    refreshPromise = fetch(`${API_BASE_URL}/api/v1/auth/refresh${qs}`, {
       method: 'POST',
       credentials: 'include',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
     })
       .then(async (res) => {
         if (!res.ok) return null
         const data = await res.json()
-        if (data?.access_token) tokenStore.set(data.access_token)
-        return data
+        if (data?.access_token) {
+          tokenStore.set(data.access_token)
+          return data
+        }
+        return null
       })
       .catch(() => null)
       .finally(() => {
@@ -90,6 +103,7 @@ export async function apiFetch(endpoint, options = {}) {
   const token = tokenStore.get()
   const defaultHeaders = {
     'Accept': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
     ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...headers,
@@ -246,6 +260,10 @@ export const alertsApi = {
  * Endpoints administrativos (requieren sesión: el interceptor adjunta el token)
  */
 export const adminApi = {
+  getOverview: (signal) => apiFetch('/api/v1/admin/overview', { signal }),
+  getUsers: (signal) => apiFetch('/api/v1/admin/users', { signal }),
+  updateUser: (id, payload) =>
+    apiFetch(`/api/v1/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   getTiposConfig: (signal) => apiFetch('/api/v1/settings/tipos', { signal }),
   saveTiposConfig: (tipos_activos) =>
     apiFetch('/api/v1/settings/tipos', { method: 'POST', body: JSON.stringify({ tipos_activos }) }),

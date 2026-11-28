@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { authApi, tokenStore, SESSION_EXPIRED_EVENT } from '../lib/api.js'
+import { authApi, tokenStore, refreshAccessToken, SESSION_EXPIRED_EVENT } from '../lib/api.js'
 
 const AuthContext = createContext(null)
 
@@ -17,17 +17,21 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
-  // Verificación de sesión al iniciar la aplicación
+  // Restauración silenciosa de sesión usando la cookie HttpOnly de renovación
   useEffect(() => {
     let isMounted = true
     const checkAuth = async () => {
-      if (!tokenStore.get()) {
-        setIsLoading(false)
-        return
-      }
-
       try {
-        // apiFetch renueva el access token automáticamente si recibe 401
+        if (!tokenStore.get()) {
+          const refreshed = await refreshAccessToken({ silent: true })
+          if (!isMounted) return
+          if (refreshed?.access_token && refreshed?.user) {
+            setToken(refreshed.access_token)
+            setUser(refreshed.user)
+          }
+          return
+        }
+
         const userData = await authApi.getMe()
         if (isMounted) {
           setUser(userData)
@@ -57,18 +61,6 @@ export function AuthProvider({ children }) {
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
   }, [clearSession])
-
-  // Sincronización entre pestañas: logout en una pestaña cierra la sesión en todas
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === 'access_token' && !e.newValue) {
-        setToken(null)
-        setUser(null)
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
 
   const applySession = (data) => {
     tokenStore.set(data.access_token)
@@ -109,6 +101,7 @@ export function AuthProvider({ children }) {
         user,
         token,
         isAuthenticated: !!user,
+        isAdmin: user?.rol === 'admin',
         isLoading,
         login,
         register,
@@ -133,3 +126,4 @@ export function useAuth() {
   }
   return ctx
 }
+

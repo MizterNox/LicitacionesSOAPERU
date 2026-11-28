@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useApp } from '../store/AppState.jsx'
+import { useAuth } from '../store/AuthContext.jsx'
 import { tendersApi } from '../lib/api.js'
 import { Icon } from '../components/ui/Icon.jsx'
 import { DetailSkeleton } from '../components/ui/Skeleton.jsx'
@@ -15,6 +16,7 @@ export default function TenderDetailView() {
   const { ocid } = useParams()
   const navigate = useNavigate()
   const { state } = useApp()
+  const { isAdmin } = useAuth()
 
   const [bid, setBid] = useState(() => {
     return state.convocatorias?.find((c) => c.ocid === ocid || c.id === ocid) || null
@@ -89,14 +91,10 @@ export default function TenderDetailView() {
       {/* Breadcrumb de navegación */}
       <nav className="flex items-center gap-2 text-xs font-medium text-slate-500" aria-label="Breadcrumb">
         <Link to="/dashboard" className="hover:text-brand-600 transition-colors">
-          Dashboard
+          Oportunidades
         </Link>
         <Icon name="chevron-right" className="h-3.5 w-3.5 text-slate-400" />
-        <Link to="/buscador" className="hover:text-brand-600 transition-colors">
-          Convocatorias
-        </Link>
-        <Icon name="chevron-right" className="h-3.5 w-3.5 text-slate-400" />
-        <span className="text-slate-800 font-semibold font-mono truncate max-w-[200px] sm:max-w-none">
+        <span className="text-slate-800 font-semibold font-mono truncate max-w-[240px] sm:max-w-none">
           {bid.codigo_seace || bid.ocid}
         </span>
       </nav>
@@ -215,7 +213,7 @@ export default function TenderDetailView() {
             { id: 'items', label: `Requerimientos e Ítems (${bid.items?.length || 0})`, icon: 'box' },
             { id: 'cronograma', label: 'Cronograma & Plazos', icon: 'clock' },
             { id: 'documentos', label: `Documentos Oficiales (${bid.documentos?.length || 0})`, icon: 'file-text' },
-            { id: 'tecnico', label: 'Ficha Técnica OCDS', icon: 'code' },
+            ...(isAdmin ? [{ id: 'tecnico', label: 'Ficha Técnica OCDS', icon: 'code' }] : []),
           ].map((tab) => (
             <button
               key={tab.id}
@@ -247,8 +245,8 @@ export default function TenderDetailView() {
                 {bid.descripcion_limpia || bid.objeto}
               </div>
 
-              {/* Comparador con texto original crudo */}
-              {bid.descripcion_original && bid.descripcion_original !== bid.descripcion_limpia && (
+              {/* Comparador con texto original crudo (solo administradores) */}
+              {isAdmin && bid.descripcion_original && bid.descripcion_original !== bid.descripcion_limpia && (
                 <div className="pt-2">
                   <button
                     type="button"
@@ -432,8 +430,8 @@ export default function TenderDetailView() {
           </div>
         )}
 
-        {/* Pestaña 5: Ficha Técnica OCDS */}
-        {activeTab === 'tecnico' && (
+        {/* Pestaña 5: Ficha Técnica OCDS (solo administradores) */}
+        {isAdmin && activeTab === 'tecnico' && (
           <div className="card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>

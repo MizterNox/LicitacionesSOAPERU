@@ -15,33 +15,34 @@ export const DEFAULT_FILTERS = {
   tipo: 'Todos', // 'Todos' | 'LP' | 'CP' | 'MS' | 'AS' | 'MC'
   entidad: 'todas',
   region: 'todas',
-  estado: 'Vigente', // 'todos' | 'Vigente' | 'Finalizado' (Vigente por defecto)
-  tipoObjeto: 'Servicios', // 'Servicios' por defecto para SOAPERU
-  rubro: 'todos', // 'todos' | 'Tecnología y Software' | ...
+  estado: 'Vigente', // 'todos' | 'Vigente' | 'Finalizado'
+  tipoObjeto: 'Servicios', // 'Servicios' por defecto para foco TI
+  rubro: 'todos',
   valorMin: '',
   valorMax: '',
   plazo: 'todas', // 'todas' | '48h' | '7d' | '30d'
-  fecha: 'todos', // 'todos' por defecto para mostrar las convocatorias de la base de datos
-  soloMenores: false, // True = filtra estrictamente licitaciones <= 8 UIT (S/ 42,800)
-  primaryTag: 'todas', // 'todas' | 'ERP_ODOO' | 'BI_ANALITICA' | 'CIBERSEGURIDAD' | 'BACKUP_CONTINUIDAD' | 'MICROSOFT_CLOUD' | 'FACTURACION_ELECTRONICA' | 'DESARROLLO_SOFTWARE'
-  soloRelevantesTI: false, // True = min_score >= 30
+  fecha: 'todos',
+  soloMenores: true, // Por defecto: contrataciones menores <= 8 UIT (S/ 42,800)
+  primaryTag: 'todas',
+  soloRelevantesTI: false,
 }
 
 const initialState = {
   view: 'dashboard',
-  convocatorias: [], // Se alimenta dinámicamente desde el endpoint /api/licitaciones
+  convocatorias: [],
   isLoading: true,
   error: null,
   selectedId: null,
   sidebarCollapsed: false,
   mobileNavOpen: false,
-  filtersOpen: true,
+  filtersOpen: false, // Filtros avanzados colapsados por defecto para mostrar la tabla arriba
   query: '',
-  sort: 'relevance', // 'relevance' | 'date' | 'match' | 'value' | 'deadline'
+  sort: 'relevance',
   filters: { ...DEFAULT_FILTERS },
-  cronStatus: null, // Datos de la última ejecución del cron
-  tiposConfig: ['Servicios', 'Bienes', 'Obras'], // Tipos activos
-  rubrosList: [], // Lista de rubros obtenida desde /api/v1/rubros
+  cronStatus: null,
+  tiposConfig: ['Servicios', 'Bienes', 'Obras'],
+  rubrosList: [],
+  retryTick: 0,
 }
 
 function reducer(state, action) {
@@ -60,8 +61,16 @@ function reducer(state, action) {
       return { ...state, error: action.payload, isLoading: false }
     case 'SET_CRON_STATUS':
       return { ...state, cronStatus: action.payload }
-    case 'SET_TIPOS_CONFIG':
-      return { ...state, tiposConfig: action.payload }
+    case 'SET_TIPOS_CONFIG': {
+      const nextTipos = Array.isArray(action.payload) && action.payload.length > 0 ? action.payload : ['Servicios']
+      const curObj = state.filters.tipoObjeto
+      const nextObj = curObj !== 'todos' && !nextTipos.includes(curObj) ? nextTipos[0] : curObj
+      return {
+        ...state,
+        tiposConfig: nextTipos,
+        filters: nextObj !== curObj ? { ...state.filters, tipoObjeto: nextObj } : state.filters,
+      }
+    }
     case 'SET_RUBROS_LIST':
       return { ...state, rubrosList: action.payload }
     case 'SET_VIEW':
@@ -90,6 +99,8 @@ function reducer(state, action) {
       return { ...state, query: '', filters: { ...DEFAULT_FILTERS } }
     case 'VER_URGENTES':
       return { ...state, view: 'buscador', filters: { ...state.filters, plazo: '48h' } }
+    case 'RETRY_FETCH':
+      return { ...state, error: null, isLoading: true, retryTick: state.retryTick + 1 }
     default:
       return state
   }

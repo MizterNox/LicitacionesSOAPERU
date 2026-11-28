@@ -2,6 +2,7 @@
 // Cada control es "controlado": value ← state, onChange → dispatch(SET_FILTER).
 
 import { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApp, getTodayDateString } from '../../store/AppState.jsx'
 import { useAuth } from '../../store/AuthContext.jsx'
 import { Icon } from '../ui/Icon.jsx'
@@ -33,10 +34,19 @@ function Chevron() {
 export default function FilterBar() {
   const { state, dispatch } = useApp()
   const { user, openAuthModal } = useAuth()
+  const navigate = useNavigate()
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
   const f = state.filters
   const convocatorias = state.convocatorias || []
   const set = (key, value) => dispatch({ type: 'SET_FILTER', key, value })
+
+  const enabledTipos = useMemo(() => {
+    const cfg = Array.isArray(state.tiposConfig) && state.tiposConfig.length > 0
+      ? state.tiposConfig
+      : ['Servicios', 'Bienes', 'Obras']
+    const ordered = ['Servicios', 'Bienes', 'Obras'].filter((t) => cfg.includes(t))
+    return ordered.length > 1 ? [...ordered, 'todos'] : ordered
+  }, [state.tiposConfig])
 
   const entities = useMemo(() => {
     const s = new Set(convocatorias.map((c) => c.entidad).filter(Boolean))
@@ -48,15 +58,11 @@ export default function FilterBar() {
     return Array.from(s).sort()
   }, [convocatorias])
 
-  const active =
-    (f.soloMenores ? 1 : 0) +
-    (f.primaryTag && f.primaryTag !== 'todas' ? 1 : 0) +
-    (f.soloRelevantesTI ? 1 : 0) +
+  const advancedActive =
     (f.tipo !== 'Todos' ? 1 : 0) +
     (f.entidad !== 'todas' ? 1 : 0) +
     (f.region !== 'todas' ? 1 : 0) +
-    (f.estado !== 'todos' ? 1 : 0) +
-    (f.tipoObjeto !== 'todos' ? 1 : 0) +
+    (f.estado !== 'Vigente' ? 1 : 0) +
     (f.rubro && f.rubro !== 'todos' ? 1 : 0) +
     (f.valorMin !== '' ? 1 : 0) +
     (f.valorMax !== '' ? 1 : 0) +
@@ -65,10 +71,9 @@ export default function FilterBar() {
 
   return (
     <section className="card overflow-hidden" aria-label="Filtros de búsqueda">
-      {/* Barra de Acceso Rápido y Nicho Menor Cuantía */}
+      {/* Barra de Acceso Rápido y Objeto Contractual único */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-bold text-slate-500 mr-1 hidden sm:inline">Accesos Rápidos:</span>
           <button
             type="button"
             onClick={() => dispatch({ type: 'TOGGLE_SOLO_MENORES' })}
@@ -77,11 +82,10 @@ export default function FilterBar() {
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-emerald-500/20'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
             }`}
-            title="Filtrar oportunidades de menor cuantía (≤ 8 UIT / S/ 42,800)"
+            title="Filtrar contrataciones de menor cuantía (≤ 8 UIT / S/ 42,800)"
           >
             <Icon name="zap" className={`h-3.5 w-3.5 ${f.soloMenores ? 'text-white' : 'text-emerald-600'}`} />
-            <span>⚡ Menor Cuantía (≤ 8 UIT)</span>
-            {f.soloMenores && <span className="ml-0.5 rounded-full bg-white/20 px-1 text-[10px]">Activo</span>}
+            <span>≤ 8 UIT</span>
           </button>
 
           <button
@@ -114,29 +118,40 @@ export default function FilterBar() {
 
           <div className="h-4 w-px bg-slate-200 mx-1 hidden sm:block" />
 
-          {/* Quick toggle categoría objeto */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-            {['Servicios', 'Bienes', 'Obras', 'todos'].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => set('tipoObjeto', cat)}
-                className={`rounded px-2 py-0.5 transition-colors ${
-                  f.tipoObjeto === cat
-                    ? 'bg-white text-brand-700 font-bold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {cat === 'todos' ? 'Todos' : cat}
-              </button>
-            ))}
+          {/* Control único de Objeto Contractual sincronizado con Configuración */}
+          <div className="inline-flex items-center gap-1">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+              {enabledTipos.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => set('tipoObjeto', cat)}
+                  className={`rounded px-2 py-0.5 transition-colors ${
+                    f.tipoObjeto === cat
+                      ? 'bg-white text-brand-700 font-bold shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {cat === 'todos' ? 'Todos' : cat}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/config')}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-600"
+              title="Configurar categorías habilitadas (Servicios, Bienes, Obras)"
+              aria-label="Configurar categorías habilitadas"
+            >
+              <Icon name="settings" className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {f.soloMenores && (
             <span className="inline-flex items-center text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-medium">
-              Tope legal: S/ 42,800 PEN
+              Tope: S/ 42,800 PEN
             </span>
           )}
         </div>
@@ -169,11 +184,21 @@ export default function FilterBar() {
       </div>
 
       <div className="flex items-center gap-3 px-4 py-2.5">
-        <span className="flex items-center gap-2 text-[13px] font-bold text-slate-700">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
+          className="flex items-center gap-2 text-[13px] font-bold text-slate-700 hover:text-slate-900 transition-colors"
+        >
           <Icon name="sliders" className="h-4 w-4 text-brand-600" /> Filtros Avanzados
-          {active ? <span className="chip bg-brand-50 text-brand-700">{active} activo{active > 1 ? 's' : ''}</span> : null}
-          {state.isLoading && <span className="text-xs text-brand-600 animate-pulse font-medium">· Actualizando convocatorias...</span>}
-        </span>
+          {advancedActive > 0 ? (
+            <span className="chip bg-brand-50 text-brand-700">
+              {advancedActive} activo{advancedActive > 1 ? 's' : ''}
+            </span>
+          ) : null}
+          {state.isLoading && (
+            <span className="text-xs text-brand-600 animate-pulse font-medium">· Actualizando convocatorias...</span>
+          )}
+        </button>
         <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
@@ -193,12 +218,14 @@ export default function FilterBar() {
           </button>
 
           <button onClick={() => dispatch({ type: 'CLEAR_FILTERS' })} className="btn-ghost h-8 px-2 text-xs">
-            Limpiar
+            Restablecer
           </button>
           <button
+            type="button"
             onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
             className="icon-btn h-8 w-8"
             title={state.filtersOpen ? 'Plegar filtros' : 'Expandir filtros'}
+            aria-expanded={state.filtersOpen}
           >
             <Icon name="chevron-down" className={`h-4 w-4 transition-transform duration-200 ${state.filtersOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -208,42 +235,6 @@ export default function FilterBar() {
       {state.filtersOpen && (
         <div className="border-t border-slate-100 bg-slate-50/70 p-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {/* Tipo de objeto (enum: Bienes / Servicios / Obras) */}
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="f-tipo-objeto" className="field-label mb-1">Objeto Contractual</label>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'SET_VIEW', view: 'config' })}
-                  className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-0.5"
-                  title="Configurar tipos habilitados para el cron"
-                >
-                  <Icon name="settings" className="h-3 w-3" /> Config
-                </button>
-              </div>
-              <div className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
-                {[
-                  { id: 'todos', label: 'Todos' },
-                  { id: 'Servicios', label: 'Servicios' },
-                  { id: 'Bienes', label: 'Bienes' },
-                  { id: 'Obras', label: 'Obras' }
-                ].map((obj) => (
-                  <button
-                    key={obj.id}
-                    type="button"
-                    onClick={() => set('tipoObjeto', obj.id)}
-                    className={`h-7 flex-1 rounded-md text-xs font-bold transition-all ${
-                      f.tipoObjeto === obj.id
-                        ? 'bg-brand-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {obj.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Rubro (Clasificación por IA) */}
             <div>
               <label htmlFor="f-rubro" className="field-label flex items-center gap-1.5">

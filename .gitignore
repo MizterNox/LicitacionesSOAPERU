@@ -20,3 +20,7 @@ backups/
 .env
 .env.*
 !.env.example
+
+# Artefactos locales del entorno y pruebas visuales
+.aistudio/
+.playwright-cli/

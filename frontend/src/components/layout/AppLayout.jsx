@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import Sidebar from './Sidebar.jsx'
-import Topbar, { UrgentStrip } from './Topbar.jsx'
+import Topbar from './Topbar.jsx'
 import AuthModal from '../auth/AuthModal.jsx'
 
 export default function AppLayout() {
@@ -32,7 +32,6 @@ export default function AppLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <UrgentStrip />
         <main className="flex min-h-0 flex-1 overflow-hidden">
           <section className="scroll-thin min-w-0 flex-1 overflow-y-auto">
             <Outlet />

@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { alertsApi } from '../../lib/api.js'
 import { useAuth } from '../../store/AuthContext.jsx'
-import { useApp } from '../../store/AppState.jsx'
 import { fmtPEN } from '../../utils/format.js'
 import { Icon } from '../ui/Icon.jsx'
 import { RubroBadge, TipoObjetoBadge } from '../dashboard/badges.jsx'
 
 export function AlertsView() {
   const { user, isAuthenticated, openAuthModal } = useAuth()
-  const { dispatch } = useApp()
+  const navigate = useNavigate()
   const [filters, setFilters] = useState([])
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
@@ -165,7 +165,8 @@ export function AlertsView() {
           </button>
 
           <button
-            onClick={() => dispatch({ type: 'SET_VIEW', view: 'dashboard' })}
+            type="button"
+            onClick={() => navigate('/dashboard')}
             className="btn-primary text-xs"
           >
             <Icon name="search" className="h-3.5 w-3.5" /> Explorar y Guardar Nueva Búsqueda
@@ -287,10 +288,11 @@ export function AlertsView() {
               Aplica filtros en el buscador o tabla y haz click en "Guardar búsqueda" para activar el monitoreo automático.
             </p>
             <button
-              onClick={() => dispatch({ type: 'SET_VIEW', view: 'dashboard' })}
+              type="button"
+              onClick={() => navigate('/dashboard')}
               className="btn-primary mt-4 text-xs"
             >
-              Ir al Buscador de Convocatorias
+              Ir a Oportunidades
             </button>
           </div>
         )

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import { tendersApi } from '../../lib/api.js'
 import { useDebounce } from '../../hooks/useDebounce.js'
@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon.jsx'
 export default function SearchBar({ className = '' }) {
   const { state, dispatch } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
   const [inputValue, setInputValue] = useState(state.query || '')
   const [suggestions, setSuggestions] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -80,6 +81,9 @@ export default function SearchBar({ className = '' }) {
     dispatch({ type: 'SET_QUERY', query: val })
     setIsOpen(false)
     setActiveIndex(-1)
+    if (location.pathname !== '/dashboard') {
+      navigate('/dashboard')
+    }
   }
 
   const handleSelectSuggestion = (sugg) => {
@@ -87,12 +91,17 @@ export default function SearchBar({ className = '' }) {
       dispatch({ type: 'SET_FILTER', key: 'rubro', value: sugg.texto })
       dispatch({ type: 'SET_QUERY', query: '' })
       setInputValue('')
+      if (location.pathname !== '/dashboard') {
+        navigate('/dashboard')
+      }
     } else {
       setInputValue(sugg.texto)
-      commitSearch(sugg.texto)
+      dispatch({ type: 'SET_QUERY', query: sugg.texto })
       if (sugg.ocid) {
         dispatch({ type: 'SELECT_BID', id: sugg.ocid })
         navigate(`/licitaciones/${sugg.ocid}`)
+      } else if (location.pathname !== '/dashboard') {
+        navigate('/dashboard')
       }
     }
     setIsOpen(false)

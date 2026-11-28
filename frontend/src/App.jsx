@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { useApp } from './store/AppState.jsx'
 import AppRoutes from './routes/AppRoutes.jsx'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_URL || ''
 
 export default function App() {
   const { state, dispatch } = useApp()
@@ -36,7 +36,7 @@ export default function App() {
       }
     }
     fetchCronAndConfig()
-  }, [dispatch])
+  }, [dispatch, state.retryTick])
 
   // 2. HOOK REACTIVO: Consume dinámicamente @app.get('/api/licitaciones') ante cambios de filtros
   useEffect(() => {
@@ -128,8 +128,11 @@ export default function App() {
         dispatch({ type: 'SET_CONVOCATORIAS', payload: items })
       } catch (err) {
         if (err.name === 'AbortError') return
-        console.error('Error al consultar /api/licitaciones desde FastAPI:', err)
-        dispatch({ type: 'SET_ERROR', payload: err.message })
+        const friendlyMsg =
+          err.message && err.message.startsWith('HTTP Error')
+            ? `El servidor API respondió con error (${err.message}). Intenta nuevamente en unos segundos.`
+            : 'No se pudo conectar con la API de LicitLens. Si el backend está iniciando o aún no configuraste VITE_API_URL, reintenta en unos segundos.'
+        dispatch({ type: 'SET_ERROR', payload: friendlyMsg })
       }
     }
 
@@ -153,6 +156,7 @@ export default function App() {
     filters.soloRelevantesTI,
     query,
     state.sort,
+    state.retryTick,
     dispatch
   ])
 
