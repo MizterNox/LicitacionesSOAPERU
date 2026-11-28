@@ -63,3 +63,17 @@ En Panel Admin → Sincronización SEACE, la sección Importar desde tu equipo p
 El archivo debe incluir records[].compiledRelease (paquete oficial OCDS), máximo 20 procesos y 2 MiB. Se comprueba el rango de 0 a 30 días y la categoría seleccionados. Requiere administrador y se registra como MANUAL_JSON con el identificador del operador. Los datos del archivo son aportados por el administrador; la carga no verifica de nuevo su contenido con OECE.
 POST /api/v1/etl/import-json reutiliza la transacción, el control por OCID y la protección contra versiones antiguas. Los archivos inválidos se rechazan completos antes de abrir la transacción. El script scripts/fetch-oece-batch.mjs ahora incluye el campo records compatible con la carga web. Los archivos antiguos que solo contengan tenders normalizados no son compatibles.
 La importación directa /etl/trigger sigue pendiente por HTTP 403. El cron continúa apagado.
+
+## Sincronizar desde el equipo sin archivos intermedios — fase 6
+La API oficial permite la consulta probada desde este equipo (HTTP 200), mientras que las pruebas desde Render y Cloudflare recibieron HTTP 403. No está confirmada la causa ni que otro proveedor gratuito lo resuelva.
+Con Node.js 22 o superior y este repositorio actualizado, abrir una terminal en la raíz y ejecutar:
+
+```sh
+npm run sync:local -- 7 Todos --dry-run
+npm run sync:local -- 7 Todos
+```
+
+El primer comando comprueba una página sin iniciar sesión ni enviar datos. El segundo consulta la misma fuente desde el equipo, pide el correo y la contraseña del administrador y envía directamente el paquete validado al backend HTTPS mediante /etl/import-json. La contraseña no se muestra ni se guarda en archivos; se utiliza únicamente para iniciar sesión en la aplicación. No utiliza credenciales de Supabase ni modifica su configuración. No requiere npm install para este comando: usa módulos nativos de Node y módulos locales.
+Los argumentos son días (0–30, por defecto 7) y categoría (Todos, Servicios, Bienes u Obras). Se realiza una sola consulta OECE de hasta 20 procesos y 2 MiB; no hay paginación, reintentos ni tareas programadas. Si no hay procesos, termina sin pedir credenciales. Si falla OECE, termina antes de iniciar sesión.
+La carga se registra como MANUAL_JSON y conserva la validación por OCID y versiones del servidor. Esperar 60 segundos entre cargas. Si se pierde la respuesta al enviar, revisar primero el historial: la base podría haber confirmado la operación. Render Free puede tardar al despertar; el inicio de sesión permite hasta 90 segundos.
+Esta solución depende de que OECE permita consultas desde la conexión del operador y de que su equipo esté encendido. El botón de consulta desde Render continúa sujeto al rechazo externo; para ingesta desatendida en la nube se necesita aclarar el acceso con OECE o probar un origen permitido antes de migrar.

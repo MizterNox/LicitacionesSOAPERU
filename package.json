@@ -13,7 +13,8 @@
     "dev": "npm run build:frontend && node server.js",
     "start": "node server.js",
     "test": "node --test server/*.test.js",
-    "lint": "node --check server.js && node --check server/scorer.js && node --check server/seed.js && node --check server/store.js && node --check server/deployConfig.js && node --check server/database.js && node --check server/oece.js && node --check server/manualImport.js"
+    "lint": "node --check server.js && node --check server/scorer.js && node --check server/seed.js && node --check server/store.js && node --check server/deployConfig.js && node --check server/database.js && node --check server/oece.js && node --check server/manualImport.js",
+    "sync:local": "node scripts/sync-oece-local.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
