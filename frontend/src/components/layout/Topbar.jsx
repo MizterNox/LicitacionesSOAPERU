@@ -35,10 +35,10 @@ export default function Topbar() {
           const g = lastRun.total_guardados != null ? ` · ${lastRun.total_guardados} reg.` : ''
           return `Actualizado: ${fStr} ${hStr}${g}`
         } catch {
-          return 'Sincronizado con SEACE'
+          return 'Sin sincronización SEACE registrada'
         }
       })()
-    : 'Sincronizado con SEACE'
+    : 'Sin sincronización SEACE registrada'
 
   return (
     <header className="relative flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
