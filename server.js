@@ -660,7 +660,7 @@ app.patch('/api/v1/admin/users/:id', requireAdmin, (req, res) => {
 
 const distDir = path.join(__dirname, 'frontend', 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(express.static(distDir, {extensions:['html']}));
   app.get('*', (req, res) => {
     if (req.path.startsWith('/api/')) {
       return res.status(404).json({ detail: 'Endpoint no encontrado' });
