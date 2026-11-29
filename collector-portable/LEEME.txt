@@ -1,0 +1,67 @@
+LicitLens - Recolector para la presentacion
+
+Paquete sin credenciales. Extraer el ZIP antes de usar los lanzadores.
+Windows, Node.js 22 o superior en PATH, Internet y terminal interactiva.
+No necesita npm install, servidor local ni contrasena del administrador.
+
+1. EN TU LAPTOP, con tu usuario Windows habitual:
+   Extrae el ZIP en una carpeta privada.
+   Abre Preparar transferencia.cmd e indica la ruta absoluta de la carpeta privada del recolector actual.
+   Elige una frase larga, unica y privada (minimo 20 caracteres).
+   Se crea transferencia.cifrada.json junto a los lanzadores.
+   No se modifica la credencial original ni la tarea de las 09:00 / 15:00.
+
+2. Copia la carpeta extraida, incluido transferencia.cifrada.json, al otro equipo
+   mediante un medio privado. Guarda la frase por separado. No publiques la
+   transferencia ni la frase en Git, chats, capturas o archivos publicos.
+   El ZIP original NO contiene la transferencia: copiar solo ese ZIP no basta.
+
+3. EN EL EQUIPO DE PRESENTACION, con tu usuario Windows de la presentacion:
+   No uses Ejecutar como administrador ni cambies de usuario entre activacion
+   y ejecucion. La cuenta administradora de la web es independiente.
+   Instala Node.js 22 o superior si hace falta y reabre el lanzador.
+   Ejecuta Activar en este equipo.cmd e introduce la frase, que no se muestra.
+   Guarda la credencial en:
+   %LOCALAPPDATA%\LicitLens\RecolectorPresentacion\credential.dpapi
+   Solo ese usuario Windows podra descifrarla. Se elimina la transferencia de
+   la carpeta del segundo equipo. Elimina tambien copias de transferencia que
+   queden en el medio de traslado y en la laptop cuando ya no hagan falta.
+   No uses un usuario Windows compartido con personas ajenas.
+
+   Si falla el cifrado, ejecuta Diagnosticar Windows.cmd. No lee credenciales:
+   prueba DPAPI con un dato ficticio. Comparte solo el mensaje de diagnostico.
+   La version actual usa la ruta completa de Windows PowerShell 5.1 y distingue
+   falta del programa, bloqueo de permisos, espera agotada y fallo de DPAPI.
+   Una activacion fallida antes de guardar no elimina la transferencia.
+
+4. ANTES DE LA PRESENTACION:
+   Abre Comprobar OECE.cmd: consulta desde ese equipo sin cargar datos.
+   Si recibe 403, no se ha validado el acceso desde esa conexion.
+   Abre Actualizar ahora.cmd para probar extraccion Y carga real a Render.
+   Espera la confirmacion status=success y revisa Actualizar historial en la web.
+   status=empty significa que no hubo procesos y no se probo la carga.
+   Cero nuevos puede ser correcto: los procesos pueden existir previamente.
+   Render puede necesitar tiempo para despertar. No hay reintentos de carga.
+   Si falta confirmacion, revisa el historial antes de repetir.
+
+5. DURANTE LA PRESENTACION:
+   Web: https://licitacionessoaperu.pages.dev
+   Para ETL manual: Actualizar ahora.cmd en ese equipo, luego Actualizar historial.
+   La web por si sola no inicia el recolector Windows.
+
+LIMITES Y AUTORIZACION
+Una pagina, hasta 20 procesos, ultimos 7 dias, Todos, maximo 2 MiB.
+No es una extraccion completa, ni garantiza procesos diferentes en cada carga.
+No instala tareas ni pulsa periodicamente. No cambia backend, BD o login.
+Comparte la credencial dedicada de carga ya existente: revocarla afecta a ambos
+equipos. No permite revocar solo el segundo equipo ni distinguirlos en auditoria.
+Para credenciales independientes hara falta una ampliacion futura del backend.
+No se afirma que el paquete este activado o probado en el segundo equipo.
+
+CIERRE
+Tras la presentacion, elimina la carpeta privada RecolectorPresentacion del
+usuario del segundo equipo y las copias del paquete/transferencia que sobren.
+Esto retira la copia local; no revoca la credencial compartida en Render.
+Los ultimos 100 resumenes estan en runs.jsonl, junto a la credencial privada.
+Si un cierre forzado deja ejecucion.lock, confirma que no hay node ejecutandose
+y revisa el historial antes de eliminar solo ese archivo de bloqueo.

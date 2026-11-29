@@ -24,3 +24,9 @@ backups/
 # Artefactos locales del entorno y pruebas visuales
 .aistudio/
 .playwright-cli/
+# Recolectores: paquetes generados y estado privado
+outputs/
+*.dpapi
+transferencia.cifrada.json
+runs.jsonl
+ejecucion.lock
