@@ -27,5 +27,12 @@ test('real API applies identical filters to the list, unpaged summary, monthly s
     assert.equal(csv.trim().split('\r\n').length,full.length+1);assert.ok(csv.includes('Afinidad TI (0-100)'));
     const missing=await json('/api/v1/metrics/summary?'+filter+'&q=imposible-no-hay');
     assert.equal(missing.total_convocatorias,0);assert.equal(missing.ticket_promedio,null);
+    const login=await fetch(base+'/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@soaperu.pe',password:'SoaPeru2026!'})});
+    assert.equal(login.status,200);const {access_token}=await login.json();
+    const recalculated=await fetch(base+'/api/v1/etl/recalculate-scoring',{method:'POST',headers:{Authorization:'Bearer '+access_token}});
+    assert.equal(recalculated.status,200);const recalc=await recalculated.json();
+    const all=await json('/api/licitaciones?limit=1000');
+    assert.equal(Object.values(recalc.resultado.clasificacion_ti).reduce((sum,n)=>sum+n,0),all.length);
+    for(const row of all){assert.equal(row.scoring_version,2);assert.equal(row.match_score,row.relevance_score);}
   } finally {const exited=once(child,'exit');child.kill();await exited;}
 });

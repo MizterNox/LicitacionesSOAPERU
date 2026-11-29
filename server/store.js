@@ -604,8 +604,10 @@ export function createStore({ seedDemoUsers = true, bootstrapAdmin = null } = {}
     recalculateAllScores() {
       let conRelevancia = 0;
       let excluidos = 0;
+      const classification={TI:0,NO_TI:0,POR_REVISAR:0};
       for (const t of state.tenders) {
         const res=assessTender(t);
+        classification[res.classification_ti]++;
         if(res.relevance_score>0)conRelevancia++;
         if (res.primary_tag === 'EXCLUIDO') {
           excluidos += 1;
@@ -615,6 +617,7 @@ export function createStore({ seedDemoUsers = true, bootstrapAdmin = null } = {}
         total_procesados: state.tenders.length,
         con_relevancia_mayor_cero: conRelevancia,
         excluidos,
+        clasificacion_ti:classification,
       };
     },
   };

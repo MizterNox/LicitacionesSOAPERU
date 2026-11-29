@@ -189,11 +189,12 @@ export default function AdminView() {
       const res = data?.resultado || {}
       setRecalcFeedback({
         type: 'success',
-        text: `Scoring recalculado: ${res.total_procesados || 0} procesos evaluados (${res.con_relevancia_mayor_cero || 0} con afinidad TI, ${res.excluidos || 0} excluidos).`,
+        text: `Clasificación actualizada: ${res.total_procesados || 0} procesos · ${res.clasificacion_ti?.TI ?? res.con_relevancia_mayor_cero ?? 0} TI · ${res.clasificacion_ti?.NO_TI ?? res.excluidos ?? 0} No TI · ${res.clasificacion_ti?.POR_REVISAR ?? 'sin total'} Por revisar.`,
       })
       await loadAdminData()
+      dispatch({type:'RETRY_FETCH'})
     } catch (err) {
-      setRecalcFeedback({ type: 'error', text: err.message || 'Error al recalcular scoring.' })
+      setRecalcFeedback({ type: 'error', text: err.message || 'Error al recalcular clasificación.' })
     } finally {
       setIsRecalculating(false)
     }
