@@ -1,4 +1,4 @@
-// Data table de convocatorias — conectada dinámicamente con PostgreSQL vía FastAPI.
+// Data table de convocatorias — conectada dinámicamente con PostgreSQL vía la API Express.
 // Responsive: Modo tarjetas táctiles en dispositivos móviles (< md) y tabla densa en escritorio (>= md).
 
 import { useApp } from '../../store/AppState.jsx'

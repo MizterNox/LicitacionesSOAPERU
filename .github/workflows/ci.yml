@@ -1,0 +1,42 @@
+name: Comprobar LicitLens
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: development
+      AUTH_MODE: legacy
+      RUN_DATABASE_TESTS: "false"
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Preparar Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Instalar dependencias desde el lockfile raíz
+        run: npm ci
+      - name: Comprobar sintaxis
+        run: npm run lint
+      - name: Ejecutar pruebas sin servicios de producción
+        run: npm test
+      - name: Compilar frontend
+        run: npm run build

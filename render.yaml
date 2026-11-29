@@ -1,10 +1,12 @@
+# Plantilla para nuevas instalaciones. El servicio existente se administra en Render.
+# Los valores sync:false deben configurarse allí; nunca guardar secretos en Git.
 services:
   - type: web
     name: LicitacionesSOAPERU
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm ci --omit=dev --include-workspace-root --workspace=frontend
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/v1/health
     envVars:
@@ -16,9 +18,21 @@ services:
         value: "false"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_CA_FILE
+        value: db/certs/prod-supabase.cer
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: FRONTEND_ORIGINS
         sync: false
       - key: COOKIE_SAME_SITE
         value: none
+      - key: AUTH_MODE
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: COLLECTOR_TOKEN_SHA256
+        sync: false
+      - key: COLLECTOR_USER_ID
+        sync: false

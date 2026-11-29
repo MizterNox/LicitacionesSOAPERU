@@ -1,5 +1,5 @@
 // Estado global de la app: Context + useReducer (patrón store).
-// Conectado reactivamente con la base de datos PostgreSQL mediante FastAPI.
+// Conectado reactivamente con la base de datos PostgreSQL mediante la API Express.
 
 import { createContext, useContext, useMemo, useReducer } from 'react'
 

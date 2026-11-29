@@ -2,6 +2,10 @@
 
 La integración utiliza Supabase para identidad y sesiones, Express para permisos y el mismo almacenamiento privado de la aplicación. La tabla de registros no se expone al navegador. El recolector conserva su credencial independiente.
 
+## Estado comprobado al 29 de noviembre de 2026
+
+Google está habilitado y la aplicación OAuth se publicó para usuarios externos. El propietario informó que probó su ingreso; la base confirma que el administrador interno `1` está vinculado a Supabase, activo y con rol `admin`. Se mantiene `AUTH_MODE=hybrid`; el cierre del acceso anterior se revisa por separado.
+
 ## Modos de transición
 
 - `AUTH_MODE=legacy`: acceso anterior; valor predeterminado para revisión local sin Supabase.

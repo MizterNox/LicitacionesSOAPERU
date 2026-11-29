@@ -1,6 +1,10 @@
+# Historial de despliegue y experimentos
+
+Archivo histórico: sus fases y configuraciones no son instrucciones vigentes. Para operar el sistema consulta [deployment.md](deployment.md). Las rutas de código mencionadas se expresan desde la raíz del repositorio.
+
 # Estado de autenticación — fase 5
 
-La integración Supabase Auth/Google y los modos legacy, hybrid y supabase están documentados en [AUTH_MIGRATION.md](AUTH_MIGRATION.md). Las secciones históricas siguientes describen el despliegue anterior; que indiquen login Express no significa que Supabase Auth no pueda activarse. Consultar el modo vigente en /api/v1/auth/config.
+La integración Supabase Auth/Google y los modos legacy, hybrid y supabase están documentados en [AUTH_MIGRATION.md](auth-migration.md). Las secciones históricas siguientes describen el despliegue anterior; que indiquen login Express no significa que Supabase Auth no pueda activarse. Consultar el modo vigente en /api/v1/auth/config.
 
 # Despliegue de LicitLens
 ## Servicios

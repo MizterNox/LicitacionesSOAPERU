@@ -25,7 +25,7 @@ export const tokenStore = {
 }
 
 /**
- * Convierte el `detail` de FastAPI (string o lista de errores Pydantic 422) en un mensaje legible.
+ * Convierte el detalle de error de la API (texto o lista de errores) en un mensaje legible.
  */
 function formatErrorDetail(detail, fallback) {
   if (!detail) return fallback

@@ -2,7 +2,7 @@
 
 Aplicación de SOAPERU S.R.L. para consultar procesos de contratación pública de Perú, filtrarlos y calcular su afinidad con servicios de tecnología mediante reglas.
 
-Este README describe la implementación actual: **Node.js + Express**, **React + Vite + Tailwind** y persistencia PostgreSQL en producción. El directorio `backend/` conserva la implementación anterior en Python; no se necesita para ejecutar la aplicación desplegada ni para seguir esta guía.
+Este README describe la implementación actual: **Node.js + Express**, **React + Vite + Tailwind** y persistencia PostgreSQL en producción. La aplicación y el recolector no requieren Python, FastAPI ni Alembic. El código activo está en `server.js`, `server/`, `frontend/` y `scripts/`.
 
 ## Consultar la aplicación publicada
 
@@ -12,7 +12,7 @@ Este README describe la implementación actual: **Node.js + Express**, **React +
 
 La web se puede consultar desde otro equipo sin clonar el proyecto, abrir Codex o iniciar un servidor local. Render gratuito puede tardar cerca de un minuto en despertar. Los datos ya guardados siguen disponibles aunque el equipo recolector esté apagado.
 
-La autenticación admite una transición del login anterior a Supabase Auth y Google; el modo activo depende de la configuración del backend. Consulta [la guía de migración](AUTH_MIGRATION.md). En modo local legacy se utiliza correo y contraseña propios de la aplicación. Un correo de Gmail se puede utilizar para registrarse, pero escribir una dirección Gmail no equivale a entrar con Google. El botón Google solo aparece al habilitar el proveedor en Supabase. El registro crea usuarios normales; revisar el código no requiere compartir la cuenta administradora del propietario. El acceso a GitHub y el acceso a la aplicación son independientes.
+La autenticación admite una transición del login anterior a Supabase Auth y Google; el modo activo depende de la configuración del backend. Consulta [la guía de migración](docs/auth-migration.md). En modo local legacy se utiliza correo y contraseña propios de la aplicación. Un correo de Gmail se puede utilizar para registrarse, pero escribir una dirección Gmail no equivale a entrar con Google. El botón Google solo aparece al habilitar el proveedor en Supabase. El registro crea usuarios normales; revisar el código no requiere compartir la cuenta administradora del propietario. El acceso a GitHub y el acceso a la aplicación son independientes.
 
 ## Clonar y revisar los archivos
 
@@ -45,7 +45,7 @@ Desde la raíz del repositorio, donde están `package.json` y `package-lock.json
 npm ci
 ```
 
-El repositorio usa npm workspaces: este comando instala también las dependencias del frontend. No hace falta instalar Python, crear un entorno virtual, ejecutar Alembic ni instalar PostgreSQL para esta modalidad.
+El repositorio usa npm workspaces y un único `package-lock.json` en la raíz: este comando instala también las dependencias del frontend. No hace falta instalar Python, crear un entorno virtual, ejecutar Alembic ni instalar PostgreSQL para esta modalidad.
 
 ### 2. Crear la configuración privada local
 
@@ -145,8 +145,12 @@ Ambos equipos comparten la autorización de carga actual: revocarla afecta a amb
 | `scripts/build-collector-package.mjs` | Generación del paquete portátil |
 | `collector-portable/` | Lanzadores e instrucciones del paquete |
 | `db/schema.sql` | Esquema PostgreSQL actual |
-| `DEPLOYMENT.md` | Configuración y antecedentes del despliegue |
-| `backend/` | Implementación histórica de Python, fuera de esta guía de ejecución |
+| `docs/deployment.md` | Configuración vigente del despliegue |
+| `docs/auth-migration.md` | Autenticación y transición a Supabase |
+| `docs/history.md` | Historial de experimentos y despliegues |
+| `db/README.md` | Instalación inicial y límites del historial de migraciones |
+| `.github/workflows/ci.yml` | Comprobaciones automáticas de instalación, sintaxis, pruebas y compilación |
+| `metadata.json` | Metadatos conservados del proyecto |
 
 ## Comprobaciones y actualización de la copia
 
@@ -179,11 +183,11 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 - Paginación y configuración central del recolector: fase 1, pendientes.
 - Mejoras de cifras y clasificación: fase 2; interfaz y pulso del recolector: fase 3.
 - Envío real de alertas por correo: fase 4, pendiente. La respuesta de prueba actual es simulada.
-- Google y Supabase Auth: integración implementada en fase 5, con transición controlada. La activación definitiva requiere configurar el cliente OAuth y probar el acceso real; véase AUTH_MIGRATION.md.
+- Google y Supabase Auth: proveedor habilitado, OAuth publicado para usuarios externos y administrador vinculado. Se mantiene el modo de transición; véase [autenticación](docs/auth-migration.md).
 
 ## Persistencia y despliegue
 
-El despliegue actual usa Cloudflare Pages para el frontend, Render para Express y Supabase PostgreSQL con el esquema privado `licitlens`. El navegador consulta Express y no accede directamente a la tabla de registros. La guía de operaciones está en [DEPLOYMENT.md](DEPLOYMENT.md).
+El despliegue actual usa Cloudflare Pages para el frontend, Render para Express y Supabase PostgreSQL con el esquema privado `licitlens`. El navegador consulta Express y no accede directamente a la tabla de registros. La guía de operaciones está en [docs/deployment.md](docs/deployment.md).
 
 Para una revisión local no conectes la base de producción. Una instalación con persistencia necesita su propio entorno PostgreSQL compatible, el esquema de `db/schema.sql`, un rol restringido y TLS validado según `server/database.js`. Las credenciales se configuran de forma privada. La guía de arranque anterior no realiza cambios de infraestructura ni migraciones.
 

@@ -1,4 +1,4 @@
-// App: Conexión reactiva global con FastAPI/PostgreSQL y renderizado de rutas.
+// App: Conexión reactiva global con la API Express y renderizado de rutas.
 
 import { useEffect } from 'react'
 import { useApp } from './store/AppState.jsx'

@@ -1,4 +1,4 @@
-// Filtros colapsables — conectados reactivamente con PostgreSQL y FastAPI.
+// Filtros colapsables — conectados reactivamente con PostgreSQL y la API Express.
 // Cada control es "controlado": value ← state, onChange → dispatch(SET_FILTER).
 
 import { useState, useMemo } from 'react'
