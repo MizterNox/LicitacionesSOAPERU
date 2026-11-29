@@ -1,11 +1,13 @@
+import {fetchOeceJson} from './oeceHttp.js';
+export {fetchOeceJson} from './oeceHttp.js';
 import crypto from 'node:crypto';
 import { scoreTender } from './scorer.js';
+import {officialPageUrl} from './oeceSource.js';
+import {recordState,confirmedDeadline} from './oeceDetails.js';
 
-export const LIMITS = Object.freeze({ records:20, bytes:2*1024*1024, timeout:12000, cooldown:60000 });
+import {LIMITS,ImportError} from './oeceCore.js';
+export {LIMITS,ImportError} from './oeceCore.js';
 const categories = {Servicios:'services',Bienes:'goods',Obras:'works'};
-export class ImportError extends Error {
-  constructor(message,status=502){super(message);this.status=status;}
-}
 export function importOptions(body={},now=new Date()) {
   const days=Number(body.dias_atras ?? 7);
   const target=body.objeto ?? 'Todos';
@@ -17,25 +19,16 @@ export function importOptions(body={},now=new Date()) {
   return {startDate:start.toISOString().slice(0,10),endDate:end,target};
 }
 export async function fetchOecePage(options,{fetchImpl=fetch}={}) {
-  const url=new URL('https://contratacionesabiertas.oece.gob.pe/api/v1/recordsAfter');
-  url.search=new URLSearchParams({sourceId:'seace_v3',startDate:options.startDate,endDate:options.endDate,size:String(LIMITS.records),format:'json',
-    ...(categories[options.target]?{mainProcurementCategory:categories[options.target]}:{})}).toString();
-  let response,reader;
-  try {
-    response=await fetchImpl(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(LIMITS.timeout)});
-    if(!response.ok)throw new ImportError('OECE respondió HTTP '+response.status+'. No se importaron datos.');
-    if(!response.headers.get('content-type')?.includes('json'))throw new ImportError('OECE no devolvió JSON.');
-    if(Number(response.headers.get('content-length'))>LIMITS.bytes)throw new ImportError('La respuesta de OECE excede el límite de 2 MiB.');
-    reader=response.body.getReader();let bytes=0;const chunks=[];
-    while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;
-      if(bytes>LIMITS.bytes)throw new ImportError('La respuesta de OECE excede el límite de 2 MiB.');chunks.push(value);}
-    const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!Array.isArray(data.records)||data.records.length>LIMITS.records)throw new ImportError('OECE devolvió una página inválida o mayor de 20 procesos.');
-    return {records:data.records,hasMore:Boolean(data.links?.next),bytes,sourceUrl:url.toString()};
-  } catch(e) {
-    if(e instanceof ImportError)throw e;
-    throw new ImportError('No se pudo consultar OECE dentro del límite de 12 segundos o la respuesta fue inválida.');
-  } finally { await reader?.cancel().catch(()=>{}); }
+  let url;
+  try {url=officialPageUrl(options,options.cursor||null);}catch(error){throw new ImportError(error.message,422);}
+  const {data,bytes}=await fetchOeceJson(new URL(url),{fetchImpl});
+  if(!Array.isArray(data.records)||data.records.length>LIMITS.records)throw new ImportError('OECE devolvió una página inválida o mayor de 20 procesos.');
+  let nextCursor=data.links?.next||null;
+  if(options.incremental && nextCursor) {
+    try {nextCursor=officialPageUrl(options,nextCursor);}catch(error){throw new ImportError(error.message,422);}
+    if(nextCursor===options.cursor || !data.records.length)throw new ImportError('OECE devolvió una continuación repetida o vacía.');
+  }
+  return {records:data.records,hasMore:Boolean(nextCursor),nextCursor,bytes,sourceUrl:url};
 }
 const date=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
 const positive=value=>typeof value==='number' && Number.isFinite(value) && value>0 ? value : null;
@@ -54,12 +47,10 @@ export function normalizeRecord(record,options,now=new Date()) {
   const region=party.address?.department || party.address?.region || '';
   const amount=positive(t.value?.amount),currency=t.value?.currency || null;
   const amountPen=currency==='PEN'?amount:positive(t.value?.amount_PEN);
-  const end=date(t.tenderPeriod?.endDate),start=date(t.tenderPeriod?.startDate);
-  // OECE sometimes publishes a zero-length tenderPeriod. It is not a verified closing date.
-  const deadline=end && start && Date.parse(end)>Date.parse(start) && Date.parse(end)>Date.parse(published) ? end : null;
-  const states={complete:'Finalizado',cancelled:'Cancelado',unsuccessful:'Desierto',withdrawn:'Retirado',planning:'Planificado',planned:'Planificado'};
-  let status=states[t.status] || 'Estado no confirmado';
-  if(t.status==='active' && deadline) status=Date.parse(deadline)>now.getTime()?'Vigente':'Plazo vencido';
+  const deadline=confirmedDeadline(t,published);
+  const {status,origin:statusOrigin,itemStates}=recordState(t,deadline,now);
+  const enquiryEnd=date(t.enquiryPeriod?.endDate),enquiryStart=date(t.enquiryPeriod?.startDate);
+  const enquiryDeadline=enquiryEnd&&enquiryStart&&Date.parse(enquiryEnd)>Date.parse(enquiryStart)?enquiryEnd:null;
   const scored=scoreTender({titulo:t.title,descripcion:t.description,objeto_contratacion:category,monto_estimado:amountPen,
     region,entidad_nombre:buyer.name,tipo_proceso:t.procurementMethodDetails,raw_payload:r});
   const docs=(Array.isArray(t.documents)?t.documents:[]).map(d=>({id:String(d.id||''),nombre:String(d.title||'Documento oficial'),
@@ -71,7 +62,8 @@ export function normalizeRecord(record,options,now=new Date()) {
     entidad_ruc:party.identifier?.scheme==='PE-RUC'?party.identifier.id:null,
     objeto:String(t.description||t.title||''),descripcion_limpia:String(t.description||t.title||''),descripcion_original:String(t.description||''),
     tipo_objeto:category,tipo_proceso:t.procurementMethodDetails||'',modalidad:t.procurementMethodDetails||'',
-    estado:status,estado_fuente:t.status||null,fecha_publicacion:published.slice(0,10),fecha_limite:deadline,
+    estado:status,estado_fuente:t.status||null,estado_origen:statusOrigin,estados_items:itemStates,fecha_publicacion:published.slice(0,10),fecha_limite:deadline,
+    fecha_limite_fuente:deadline?'tender.tenderPeriod':null,fecha_consultas_fin:enquiryDeadline,normalization_version:2,
     valor_estimado:amountPen,moneda:'PEN',valor_original:amount,moneda_original:currency,region,
     rubro:scored.primary_tag!=='OTROS'&&scored.primary_tag!=='EXCLUIDO'?'Tecnología y Software':'Otros',
     rubro_confianza:null,ia_estado:'SCORING_REGLAS',palabras_clave:scored.matched_keywords,
@@ -80,7 +72,7 @@ export function normalizeRecord(record,options,now=new Date()) {
     is_minor_contract:scored.is_minor_contract,es_menor_cuantia:scored.is_minor_contract,
     documentos:docs,items:(t.items||[]).map(i=>({id:String(i.id||''),codigo_cubso:i.classification?.scheme==='CUBSO'?i.classification.id:null,
       descripcion:i.description||'',cantidad:i.quantity??null,unidad:i.unit?.name||'',estado:i.statusDetails||i.status||'Sin especificar'})),
-    hitos:[{nombre:'Convocatoria publicada',fecha:published}],fase_actual:null,motivos_ia:['Clasificación por reglas SOAPERU; no utiliza IA generativa.'],
+    hitos:[{nombre:'Convocatoria publicada',fecha:published},...(enquiryDeadline?[{nombre:'Cierre de consultas',fecha:enquiryDeadline}]:[]),...(deadline?[{nombre:'Cierre de ofertas',fecha:deadline}]:[])],fase_actual:null,motivos_ia:['Clasificación por reglas SOAPERU; no utiliza IA generativa.'],
     raw_payload:raw,source:'OECE_OCDS',source_updated_at:updated,source_fingerprint:crypto.createHash('sha256').update(JSON.stringify(r)).digest('hex'),
     source_url:'https://contratacionesabiertas.oece.gob.pe/api/v1/record/'+encodeURIComponent(ocid),imported_at:now.toISOString()};
 }
@@ -93,7 +85,7 @@ export function mergeBatch(state,batch,options,now=new Date()) {
     if(!item){result.total_invalidos++;continue;}
     if(batch.method)item.import_method=batch.method;
     const idx=byId.get(item.ocid),old=idx===undefined?null:state.tenders[idx];
-    if(old && (old.source!=='OECE_OCDS'||Date.parse(old.source_updated_at)>Date.parse(item.source_updated_at)||old.source_fingerprint===item.source_fingerprint)){
+    if(old && (old.source!=='OECE_OCDS'||Date.parse(old.source_updated_at)>Date.parse(item.source_updated_at)||(old.source_fingerprint===item.source_fingerprint && (old.normalization_version||1)>=2 && old.estado===item.estado))){
       result.total_ignorados++;continue;
     }
     if(old){state.tenders[idx]=item;result.total_actualizados++;}

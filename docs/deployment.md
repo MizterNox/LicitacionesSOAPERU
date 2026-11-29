@@ -52,7 +52,7 @@ Los datos de aplicación residen en el esquema privado `licitlens`, tabla `recor
 
 Se conserva la fuente oficial OECE. Las consultas probadas desde Render, Cloudflare y GitHub recibieron HTTP 403; no se conoce la regla exacta del rechazo. El recolector consulta desde una conexión permitida y envía un lote a `POST /api/v1/etl/collector`.
 
-Consulta una página de hasta 20 procesos, últimos siete días, categoría Todos, máximo 2 MiB. No sigue paginación ni reintenta cargas. La tarea instalada en Windows ejecuta a las 09:00 y 15:00, hora Perú/Bogotá; requiere equipo encendido, Internet y sesión iniciada. La instalación portátil es manual.
+El recolector actualizado obtiene un plan del backend con categorías, rango de 0 a 30 días y límite de 20 a 100 procesos (una a cinco páginas de veinte y 2 MiB cada una). El cursor, datos e historial se confirman juntos por página. No reintenta cargas. La tarea instalada en Windows ejecuta a las 09:00 y 15:00, hora Perú/Bogotá; requiere equipo encendido, Internet y sesión iniciada. La instalación portátil es manual. Consulta [el funcionamiento y los límites de la fase 1](collector.md), incluida la actualización de equipos ya activados. El esquema SQL no cambia: la configuración y avance usan el documento existente `settings/app`.
 
 Las rutas de `scripts/` y `collector-portable/` se mantienen para conservar la instalación y los lanzadores existentes. La web solo consulta el historial; no inicia tareas en Windows. Ante una carga sin respuesta confirmada, revisar el historial antes de repetir.
 

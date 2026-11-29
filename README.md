@@ -105,7 +105,9 @@ API oficial OECE -> recolector Node.js en Windows -> API Express en Render
 
 La fuente se conserva en [API oficial OECE](https://contratacionesabiertas.oece.gob.pe/api), principalmente `/api/v1/recordsAfter`. Las pruebas registradas recibieron HTTP 200 desde el equipo local y HTTP 403 desde Render, Cloudflare y GitHub Actions. No se ha confirmado la regla exacta del rechazo ni una solución de consulta directa desde la nube.
 
-El recolector consulta una página de hasta **20 procesos**, últimos **7 días**, categoría **Todos**, máximo **2 MiB**. No sigue paginación ni reintenta la carga. Despierta Render y envía un paquete autenticado a `POST /api/v1/etl/collector`; el backend valida, evita duplicados por OCID y protege las versiones más recientes.
+El recolector lee la **configuración central del panel Admin**: Servicios, Bienes, Obras o combinación, rango de **0 a 30 días** y límite de **20 a 100 procesos** por ejecución. Conserva como valores iniciales Todos, siete días y veinte procesos. Recorre de una a cinco páginas de hasta veinte procesos y **2 MiB**, con cursor persistido después de cada carga confirmada. Despierta Render, obtiene un plan y envía los lotes autenticados a `POST /api/v1/etl/collector`; el backend valida, evita duplicados por OCID y protege las versiones más recientes. No reintenta cargas.
+
+El panel distingue recorrido parcial y finalizado. OECE no informa el número exacto de pendientes: se indica si existe continuación, sin inventar un total. Los estados de los ítems y los plazos de consultas y ofertas se muestran por separado. Consulta [configuración, límites y actualización de equipos](docs/collector.md).
 
 La tarea Windows de la instalación principal ejecuta a las 09:00 y 15:00, hora Perú/Bogotá. Necesita equipo encendido, conexión y sesión Windows iniciada. **Actualizar historial** en la web solo consulta resultados: no inicia una tarea Windows. La instalación portátil es manual y no agrega una tarea programada.
 
@@ -124,6 +126,8 @@ Genera `outputs/collector-portable/Recolector-LicitLens/`, sin dependencias exte
 Consulta [las instrucciones del paquete](collector-portable/LEEME.txt). El propietario ejecuta `Preparar transferencia.cmd` en su laptop con su usuario Windows e indica la ruta absoluta de la carpeta privada de su recolector actual. Transfiere el paquete y el archivo cifrado por un medio privado, y conserva la frase de cifrado separada. El segundo equipo ejecuta `Activar en este equipo.cmd` y `Actualizar ahora.cmd` con el mismo usuario Windows, sin **Ejecutar como administrador**. `Diagnosticar Windows.cmd` comprueba DPAPI con un dato ficticio y no lee credenciales.
 
 La activación correcta elimina la transferencia de esa carpeta: no hace falta activarla otra vez. Si se vuelve a activar, puede avisar que falta un archivo. Comprueba entonces la ejecución del recolector. El estado privado se guarda fuera del repositorio, en `%LOCALAPPDATA%\LicitLens\RecolectorPresentacion`.
+
+Para actualizar un equipo ya activado, extrae el paquete nuevo en una carpeta nueva y ejecuta `Actualizar ahora.cmd` con el mismo usuario Windows. Conserva la credencial existente; no repitas la transferencia ni la activación. El backend conserva compatibilidad con el recolector anterior, pero ese cliente no aplica la configuración central ni avanza el cursor.
 
 Ambos equipos comparten la autorización de carga actual: revocarla afecta a ambos y el historial no distingue las dos máquinas. Esa credencial no permite entrar en el panel administrativo. Para autorizar o revocar equipos individualmente hace falta ampliar el backend. No incluyas credenciales, transferencias ni estados privados en un ZIP público o en Git.
 
@@ -180,7 +184,7 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 - La afinidad se calcula con reglas; no es IA generativa ni una probabilidad de adjudicación.
 - Los montos, estados y plazos desconocidos deben mantenerse como desconocidos. La fuente no garantiza cobertura de todas las contrataciones menores y un monto bajo no confirma por sí solo esa modalidad.
 - El umbral UIT y la clasificación necesitan la revisión prevista en fase 2. No se presentan como validación normativa actual.
-- Paginación y configuración central del recolector: fase 1, pendientes.
+- Paginación y configuración central del recolector: fase 1 implementada; [funcionamiento y límites](docs/collector.md).
 - Mejoras de cifras y clasificación: fase 2; interfaz y pulso del recolector: fase 3.
 - Envío real de alertas por correo: fase 4, pendiente. La respuesta de prueba actual es simulada.
 - Google y Supabase Auth: proveedor habilitado, OAuth publicado para usuarios externos y administrador vinculado. Se mantiene el modo de transición; véase [autenticación](docs/auth-migration.md).

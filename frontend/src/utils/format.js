@@ -8,17 +8,17 @@ export function fmtPEN(v) {
 }
 
 export function parseISO(iso) {
-  const [y, m, d] = iso.split('-').map(Number)
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   return new Date(y, m - 1, d)
 }
 
 export function fmtDate(iso) {
-  const [y, m, d] = iso.split('-')
+  const [y, m, d] = iso.slice(0, 10).split('-')
   return `${d}/${m}/${y}`
 }
 
 export function fmtDateShort(iso) {
-  const [, m, d] = iso.split('-')
+  const [, m, d] = iso.slice(0, 10).split('-')
   return `${d}/${m}`
 }
 

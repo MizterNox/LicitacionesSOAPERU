@@ -276,6 +276,8 @@ export const alertsApi = {
  * Endpoints administrativos (requieren sesión: el interceptor adjunta el token)
  */
 export const adminApi = {
+  getCollectorStatus: (signal) => apiFetch('/api/v1/etl/collector/status', {signal}),
+  saveCollectorConfig: (payload) => apiFetch('/api/v1/settings/collector', {method:'POST',body:JSON.stringify(payload)}),
   getOverview: (signal) => apiFetch('/api/v1/admin/overview', { signal }),
   getUsers: (signal) => apiFetch('/api/v1/admin/users', { signal }),
   updateUser: (id, payload) =>

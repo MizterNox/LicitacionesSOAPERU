@@ -39,7 +39,7 @@ No necesita npm install, servidor local ni contrasena del administrador.
    Si recibe 403, no se ha validado el acceso desde esa conexion.
    Abre Actualizar ahora.cmd para probar extraccion Y carga real a Render.
    Espera la confirmacion status=success y revisa Actualizar historial en la web.
-   status=empty significa que no hubo procesos y no se probo la carga.
+   Una pagina vacia tambien se confirma para cerrar o continuar el recorrido.
    Cero nuevos puede ser correcto: los procesos pueden existir previamente.
    Render puede necesitar tiempo para despertar. No hay reintentos de carga.
    Si falta confirmacion, revisa el historial antes de repetir.
@@ -50,13 +50,30 @@ No necesita npm install, servidor local ni contrasena del administrador.
    La web por si sola no inicia el recolector Windows.
 
 LIMITES Y AUTORIZACION
-Una pagina, hasta 20 procesos, ultimos 7 dias, Todos, maximo 2 MiB.
-No es una extraccion completa, ni garantiza procesos diferentes en cada carga.
+Lee categorias, dias y limite guardados en Panel Admin / Sincronizacion SEACE.
+Valores iniciales: Todos, siete dias y veinte procesos por ejecucion.
+Admite 0 a 30 dias y 20 a 100 procesos: una a cinco paginas de veinte,
+maximo 2 MiB por pagina y hasta cinco consultas de detalle oficial.
+El backend confirma datos, cursor e historial juntos. La siguiente ejecucion
+retoma el avance confirmado y conserva las fechas hasta terminar el recorrido.
+Cambiar dias o categorias reinicia el recorrido; cambiar solo limite lo conserva.
+Si queda continuacion muestra extraccion parcial; OECE no da un total exacto
+de pendientes. No inventa el numero ni garantiza procesos nuevos en cada carga.
+No reintenta cargas. Si falta confirmacion revisa el historial antes de repetir.
+Comprobar OECE.cmd sigue siendo una prueba de una pagina sin carga, no usa
+la configuracion central. La web no inicia Windows ni comprueba si esta encendido.
 No instala tareas ni pulsa periodicamente. No cambia backend, BD o login.
 Comparte la credencial dedicada de carga ya existente: revocarla afecta a ambos
 equipos. No permite revocar solo el segundo equipo ni distinguirlos en auditoria.
 Para credenciales independientes hara falta una ampliacion futura del backend.
 No se afirma que el paquete este activado o probado en el segundo equipo.
+
+ACTUALIZACION DE UN EQUIPO YA ACTIVADO
+Extrae el nuevo paquete en una carpeta nueva y ejecuta Actualizar ahora.cmd
+con el mismo usuario Windows. La credencial sigue en LOCALAPPDATA.
+No repitas Activar en este equipo ni Preparar transferencia para actualizar.
+No borres la carpeta privada RecolectorPresentacion al cambiar los archivos.
+El recolector anterior sigue compatible, pero no aplica configuracion ni cursor.
 
 CIERRE
 Tras la presentacion, elimina la carpeta privada RecolectorPresentacion del

@@ -7,6 +7,7 @@ import { useApp } from '../store/AppState.jsx'
 import { useAuth } from '../store/AuthContext.jsx'
 import { adminApi, API_BASE_URL } from '../lib/api.js'
 import { Icon } from '../components/ui/Icon.jsx'
+import CollectorPanel from '../components/admin/CollectorPanel.jsx'
 
 const TIPOS_INFO = {
   Servicios: {
@@ -352,7 +353,7 @@ export default function AdminView() {
                       Categorías Globales Habilitadas en la Plataforma
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Define qué objetos contractuales estarán visibles en el selector principal y priorizados en la captura del cron.
+                      Define las categorías visibles en los filtros de la plataforma. La extracción se configura en la pestaña Sincronización SEACE.
                     </p>
                   </div>
                   <span className="chip bg-brand-50 text-brand-700 font-bold">
@@ -436,6 +437,7 @@ export default function AdminView() {
           {/* TAB 2: SINCRONIZACIÓN SEACE, SCORING Y BITÁCORA */}
           {activeTab === 'seace' && (
             <div className="space-y-5">
+              <CollectorPanel />
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <div className="card p-5 lg:col-span-2 space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -445,20 +447,20 @@ export default function AdminView() {
                         {usesRemoteApi ? 'Actualización de datos OECE' : 'Sincronización Manual con SEACE'}
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Consulta hasta 20 procesos oficiales por ejecución. La vigencia y el monto solo se muestran cuando pueden confirmarse.
+                        El recolector usa la configuración central. La importación alternativa por JSON admite una página de hasta 20 procesos.
                       </p>
                     </div>
                     <span className="chip bg-brand-50 text-brand-700 font-semibold text-[11px]">
-                      Hasta 20 procesos
+                      Fuente oficial OECE
                     </span>
                   </div>
 
                   {usesRemoteApi && (
                     <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2" aria-label="Recolector programado en Windows">
                       <h3 className="text-sm font-bold text-slate-900">Recolector en tu equipo · 09:00 y 15:00, hora de Perú</h3>
-                      <p className="text-xs text-slate-700">Windows consulta la API oficial y envía los datos a esta web. El equipo debe estar encendido, con Internet y tu sesión iniciada. Cada ejecución revisa hasta 20 procesos de los últimos 7 días.</p>
+                      <p className="text-xs text-slate-700">Windows consulta la API oficial y envía los datos a esta web. El equipo debe estar encendido, con Internet y tu sesión iniciada. El recolector actualizado lee los objetos, días y límite guardados arriba; cada página confirmada conserva el avance.</p>
                       <p className="text-xs text-slate-700">Para actualizar ahora, ejecuta <strong>Actualizar ahora.cmd</strong> en tu equipo. Después pulsa <strong>Actualizar historial</strong>. Este panel no inicia la tarea de Windows.</p>
-                      <p className="text-xs text-slate-600">{lastCollectorRun ? `Última carga recibida del recolector: ${new Date(lastCollectorRun.finalizado_en).toLocaleString('es-PE', {timeZone:'America/Lima'})} · ${lastCollectorRun.total_extraidos || 0} procesos recibidos · ${lastCollectorRun.total_guardados || 0} cambios guardados.` : 'No hay cargas del recolector en el historial reciente. Comprueba su instalación en Windows.'}</p>
+                      <p className="text-xs text-slate-600">{lastCollectorRun ? `Última ejecución del recolector: ${new Date(lastCollectorRun.finalizado_en || lastCollectorRun.iniciado_en).toLocaleString('es-PE', {timeZone:'America/Lima'})} · ${lastCollectorRun.estado} · ${lastCollectorRun.total_extraidos || 0} procesos recibidos · ${lastCollectorRun.total_guardados || 0} cambios guardados.` : 'No hay cargas del recolector en el historial reciente. Comprueba su instalación en Windows.'}</p>
                       <button type="button" className="btn-secondary text-xs" disabled={isRefreshing} onClick={async()=>{setIsRefreshing(true);try{await loadAdminData();dispatch({type:'RETRY_FETCH'})}finally{setIsRefreshing(false)}}}>{isRefreshing ? 'Consultando historial...' : 'Actualizar historial'}</button>
                     </section>
                   )}
@@ -528,7 +530,7 @@ export default function AdminView() {
 
                   <section className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3" aria-label="Importar archivo JSON de OECE">
                     <h3 className="text-sm font-bold text-slate-900">Importar archivo JSON (opcional)</h3>
-                    <p className="text-xs text-slate-600">Como alternativa al recolector, puedes abrir la muestra oficial, guardarla como JSON y cargarla aquí. Se aplican el rango de días y el objeto contractual seleccionados arriba.</p>
+                    <p className="text-xs text-slate-600">Como alternativa al recolector, puedes abrir la muestra oficial, guardarla como JSON y cargarla aquí. Se aplican el rango de días y el objeto contractual del JSON manual seleccionados arriba; la configuración del recolector se guarda por separado.</p>
                     <a className="text-xs font-bold text-blue-700 underline" href={sampleUrl} target="_blank" rel="noopener noreferrer">1. Abrir muestra oficial de hasta 20 procesos</a>
                     <div>
                       <label className="field-label mb-1" htmlFor="oece-json-file">2. Seleccionar archivo JSON (máximo 2 MiB)</label>
@@ -651,6 +653,7 @@ export default function AdminView() {
                           <th className="py-2.5 px-3">Rubros</th>
                           <th className="py-2.5 px-3 text-right">Extraídas</th>
                           <th className="py-2.5 px-3 text-right">Nuevas</th>
+                          <th className="py-2.5 px-3 text-right">Actualizadas</th>
                           <th className="py-2.5 px-3 text-right">Preservadas</th>
                           <th className="py-2.5 px-3 text-right">Duración</th>
                         </tr>
@@ -661,11 +664,14 @@ export default function AdminView() {
                           const fStr = d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' })
                           const hStr = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
                           const isOk = item.estado === 'COMPLETED'
+                          const isPartial = item.estado === 'PARTIAL'
+                          const isRunning = item.estado === 'RUNNING'
                           return (
                             <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 <span className="font-bold text-slate-900">{fStr}</span>
                                 <span className="text-slate-400 ml-1.5">{hStr}</span>
+                                {item.collector_version === 2 && <p className="mt-1 text-[10px] text-slate-500">{item.paginas} página(s) · {item.detalles_consultados} detalle(s) · {item.pendientes === 0 ? '0 pendientes' : 'pendientes sin total oficial'}</p>}
                               </td>
                               <td className="py-2.5 px-3">
                                 <span
@@ -681,12 +687,14 @@ export default function AdminView() {
                               <td className="py-2.5 px-3">
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    isOk ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+                                    isOk ? 'bg-emerald-50 text-emerald-700' : isPartial ? 'bg-amber-50 text-amber-800' : isRunning ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                                   }`}
                                 >
                                   <span className={`h-1.5 w-1.5 rounded-full ${isOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
-                                  {isOk ? 'Completado' : item.estado}
+                                  {isOk ? (item.collector_version === 2 ? 'Recorrido completo' : 'Completada') : isPartial ? 'Parcial' : isRunning ? 'En curso' : item.estado}
                                 </span>
+                                {item.error && <p className="mt-1 text-[10px] text-red-700">{item.error}</p>}
+                                {item.advertencias_detalle > 0 && <p className="mt-1 text-[10px] text-amber-800">{item.advertencias_detalle} detalle(s) sin ampliar.</p>}
                               </td>
                               <td className="py-2.5 px-3">
                                 <div className="flex flex-wrap gap-1">
@@ -698,7 +706,8 @@ export default function AdminView() {
                                 </div>
                               </td>
                               <td className="py-2.5 px-3 text-right font-semibold text-slate-800">{item.total_extraidos}</td>
-                              <td className="py-2.5 px-3 text-right font-bold text-emerald-700">+{item.total_guardados}</td>
+                              <td className="py-2.5 px-3 text-right font-bold text-emerald-700">+{item.total_nuevos ?? '—'}</td>
+                              <td className="py-2.5 px-3 text-right">{item.total_actualizados ?? '—'}</td>
                               <td className="py-2.5 px-3 text-right text-slate-500">{item.total_ignorados}</td>
                               <td className="py-2.5 px-3 text-right text-slate-500">
                                 {item.duracion_segundos != null ? `${item.duracion_segundos}s` : '—'}

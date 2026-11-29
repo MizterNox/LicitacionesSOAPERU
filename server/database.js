@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import pg from 'pg';
 import { createStore } from './store.js';
+import {defaultCollector} from './collectorProtocol.js';
 
 const context = new AsyncLocalStorage();
 const collections = ['users', 'tenders', 'savedFilters', 'alertLogs', 'cronHistory'];
@@ -10,6 +11,7 @@ export function emptyStore() {
   const state = createStore({ seedDemoUsers: false });
   for (const key of collections) state[key] = [];
   state.ultimoEstadoEtl = { status: 'not_configured', ultima_ejecucion: null, resultado: null, error: null };
+  state.collector=defaultCollector();
   return state;
 }
 
@@ -19,6 +21,7 @@ export function hydrate(rows) {
     if (collections.includes(row.collection)) state[row.collection].push(row.data);
     else if (row.collection === 'settings' && row.id === 'app') {
       state.tiposActivos = row.data.tiposActivos || ['Servicios'];
+      state.collector = row.data.collector || defaultCollector();
       state.ultimoEstadoEtl = row.data.ultimoEstadoEtl || state.ultimoEstadoEtl;
     }
   }
@@ -40,7 +43,7 @@ export function records(state) {
     }
   }
   out.set('settings:app', { collection:'settings', id:'app', data:JSON.stringify({
-    tiposActivos: state.tiposActivos, ultimoEstadoEtl: state.ultimoEstadoEtl,
+    tiposActivos: state.tiposActivos, ultimoEstadoEtl: state.ultimoEstadoEtl,collector:state.collector||defaultCollector(),
   }) });
   return out;
 }

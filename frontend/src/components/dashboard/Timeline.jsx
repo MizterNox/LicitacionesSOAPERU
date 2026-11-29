@@ -42,6 +42,16 @@ function Node({ m, idx, phase }) {
 
 export default function Timeline({ bid }) {
   const hitos = bid?.hitos || []
+  if (bid?.source === 'OECE_OCDS') return (
+    <div className="space-y-4">
+      {!bid.fecha_limite && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No hay un cierre de ofertas confirmado. El cierre de consultas es un hito distinto y no se utiliza como plazo para ofertar.</p>}
+      {bid.estado_origen === 'items' && <p className="text-xs text-slate-600">El estado mostrado procede de los ítems. La fuente no informa un estado general del procedimiento; revisa el estado de cada ítem.</p>}
+      <ol className="space-y-4">{hitos.map((milestone,index)=><li key={`${milestone.nombre}-${index}`} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">
+        <Icon name="calendar" className="mt-1 h-4 w-4 text-brand-600"/>
+        <div><p className="text-sm font-semibold text-slate-800">{milestone.nombre}</p><p className="mt-1 text-xs text-slate-600">{new Date(milestone.fecha).toLocaleString('es-PE',{timeZone:'America/Lima'})} (hora de Perú)</p><p className="mt-1 text-[11px] text-slate-500">Fecha informada en la fuente oficial.</p></div>
+      </li>)}</ol>
+    </div>
+  )
   return (
     <ol className="relative">
       {hitos.map((m, i) => {

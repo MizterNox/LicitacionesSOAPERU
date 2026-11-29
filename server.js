@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createManualImportHandler } from './server/manualImport.js';
+import {createCollectorHandlers} from './server/collectorRoutes.js';
+import {collectorView,defaultCollector,updateCollectorConfig} from './server/collectorProtocol.js';
 import { connectDatabase, databaseMiddleware, requestStore } from './server/database.js';
 import {authConfig, createIdentityVerifier, resolveIdentity, legacySubject, createAccessResolver} from './server/supabaseAuth.js';
 import bcrypt from 'bcryptjs';
@@ -191,7 +193,12 @@ app.get(['/health', '/api/v1/health'], async (req,res) => {
 });
 app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET,verifyAccessToken:importAccessResolver}));
 app.post('/api/v1/etl/import-json', createManualImportHandler({pool,jwtSecret:JWT_SECRET,mode:'json',verifyAccessToken:importAccessResolver}));
-app.post('/api/v1/etl/collector', createManualImportHandler({pool,mode:'collector',collectorAuth:{tokenHash:process.env.COLLECTOR_TOKEN_SHA256,userId:process.env.COLLECTOR_USER_ID}}));
+const collectorAuth={tokenHash:process.env.COLLECTOR_TOKEN_SHA256,userId:process.env.COLLECTOR_USER_ID};
+const collectorHandlers=createCollectorHandlers({pool,collectorAuth});
+const legacyCollector=createManualImportHandler({pool,mode:'collector',collectorAuth});
+app.post('/api/v1/etl/collector/plan',collectorHandlers.plan);
+app.post('/api/v1/etl/collector/finish',collectorHandlers.finish);
+app.post('/api/v1/etl/collector',(req,res)=>req.body?.protocol_version===2?collectorHandlers.upload(req,res):legacyCollector(req,res));
 // Public configuration contains only a publishable key; never service credentials.
 let googleSettings = {checked:0, enabled:false};
 app.get('/api/v1/auth/config', async (_req,res) => {
@@ -540,6 +547,19 @@ app.post('/api/v1/me/alerts/test', requireAuth, (req, res) => {
 // =========================================================================
 // CONFIGURACIÓN, CRON Y ETL (/api/v1/settings/*, /api/v1/cron/*, /api/v1/etl/*)
 // =========================================================================
+
+app.get('/api/v1/etl/collector/status',requireAdmin,(req,res)=> {
+  const last=store.cronHistory.find(item=>item.origen==='WINDOWS_COLLECTOR');
+  res.setHeader('Cache-Control','no-store');
+  return res.json({...collectorView(store.collector||defaultCollector()),
+    last_client_version:last?.collector_version|| (last?1:null),last_upload:last||null});
+});
+app.post('/api/v1/settings/collector',requireAdmin,(req,res)=> {
+  try {
+    const updated=updateCollectorConfig(store,req.body);
+    return res.json({status:'success',...collectorView(updated)});
+  }catch(error){return res.status(error.status||422).json({detail:error.message});}
+});
 
 app.get('/api/v1/settings/tipos', (req, res) => {
   return res.json({
