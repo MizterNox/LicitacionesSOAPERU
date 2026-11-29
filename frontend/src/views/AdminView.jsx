@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../store/AppState.jsx'
 import { useAuth } from '../store/AuthContext.jsx'
-import { adminApi } from '../lib/api.js'
+import { adminApi, API_BASE_URL } from '../lib/api.js'
 import { Icon } from '../components/ui/Icon.jsx'
 
 const TIPOS_INFO = {
@@ -56,6 +56,9 @@ export default function AdminView() {
   const [syncTarget, setSyncTarget] = useState('todos')
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncFeedback, setSyncFeedback] = useState(null)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const usesRemoteApi = Boolean(API_BASE_URL)
+  const lastCollectorRun = cronHistory.find((item) => item.origen === 'WINDOWS_COLLECTOR')
   const [uploadedPackage, setUploadedPackage] = useState(null)
   const [uploadLabel, setUploadLabel] = useState('')
   const [uploadError, setUploadError] = useState('')
@@ -118,6 +121,7 @@ export default function AdminView() {
   }
 
   const handleTriggerManualSync = async () => {
+    if (usesRemoteApi) return
     setIsSyncing(true)
     setSyncFeedback(null)
     try {
@@ -438,7 +442,7 @@ export default function AdminView() {
                     <div>
                       <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <Icon name="sparkles" className="h-4 w-4 text-brand-600" />
-                        Sincronización Manual con SEACE
+                        {usesRemoteApi ? 'Actualización de datos OECE' : 'Sincronización Manual con SEACE'}
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
                         Consulta hasta 20 procesos oficiales por ejecución. La vigencia y el monto solo se muestran cuando pueden confirmarse.
@@ -449,6 +453,17 @@ export default function AdminView() {
                     </span>
                   </div>
 
+                  {usesRemoteApi && (
+                    <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2" aria-label="Recolector programado en Windows">
+                      <h3 className="text-sm font-bold text-slate-900">Recolector en tu equipo · 09:00 y 15:00, hora de Perú</h3>
+                      <p className="text-xs text-slate-700">Windows consulta la API oficial y envía los datos a esta web. El equipo debe estar encendido, con Internet y tu sesión iniciada. Cada ejecución revisa hasta 20 procesos de los últimos 7 días.</p>
+                      <p className="text-xs text-slate-700">Para actualizar ahora, ejecuta <strong>Actualizar ahora.cmd</strong> en tu equipo. Después pulsa <strong>Actualizar historial</strong>. Este panel no inicia la tarea de Windows.</p>
+                      <p className="text-xs text-slate-600">{lastCollectorRun ? `Última carga recibida del recolector: ${new Date(lastCollectorRun.finalizado_en).toLocaleString('es-PE', {timeZone:'America/Lima'})} · ${lastCollectorRun.total_extraidos || 0} procesos recibidos · ${lastCollectorRun.total_guardados || 0} cambios guardados.` : 'No hay cargas del recolector en el historial reciente. Comprueba su instalación en Windows.'}</p>
+                      <button type="button" className="btn-secondary text-xs" disabled={isRefreshing} onClick={async()=>{setIsRefreshing(true);try{await loadAdminData();dispatch({type:'RETRY_FETCH'})}finally{setIsRefreshing(false)}}}>{isRefreshing ? 'Consultando historial...' : 'Actualizar historial'}</button>
+                    </section>
+                  )}
+
+                  {usesRemoteApi && <p className="text-xs font-semibold text-slate-600">Importación alternativa por archivo: los filtros siguientes solo se aplican al JSON que cargues aquí.</p>}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
                       <label className="field-label mb-1">Rango de Días</label>
@@ -496,7 +511,7 @@ export default function AdminView() {
                     </div>
                   )}
 
-                  <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                  {!usesRemoteApi && <div className="pt-2 flex items-center justify-between border-t border-slate-100">
                     <span className="text-[11px] text-slate-400">
                       Actualiza versiones recientes y evita duplicados por proceso.
                     </span>
@@ -509,11 +524,11 @@ export default function AdminView() {
                       <Icon name="sparkles" className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                       {isSyncing ? 'Sincronizando...' : 'Importar hasta 20 procesos'}
                     </button>
-                  </div>
+                  </div>}
 
                   <section className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3" aria-label="Importar archivo JSON de OECE">
-                    <h3 className="text-sm font-bold text-slate-900">Importar desde tu equipo</h3>
-                    <p className="text-xs text-slate-600">Usa esta opción si la consulta del servidor recibe 403. Abre la muestra oficial, guárdala como archivo JSON y cárgala aquí. Se aplican el rango de días y el objeto contractual seleccionados arriba.</p>
+                    <h3 className="text-sm font-bold text-slate-900">Importar archivo JSON (opcional)</h3>
+                    <p className="text-xs text-slate-600">Como alternativa al recolector, puedes abrir la muestra oficial, guardarla como JSON y cargarla aquí. Se aplican el rango de días y el objeto contractual seleccionados arriba.</p>
                     <a className="text-xs font-bold text-blue-700 underline" href={sampleUrl} target="_blank" rel="noopener noreferrer">1. Abrir muestra oficial de hasta 20 procesos</a>
                     <div>
                       <label className="field-label mb-1" htmlFor="oece-json-file">2. Seleccionar archivo JSON (máximo 2 MiB)</label>
@@ -566,18 +581,17 @@ export default function AdminView() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <Icon name="clock" className="h-4 w-4 text-emerald-600" />
-                        Planificador Automático
+                        {usesRemoteApi ? 'Programación en Windows' : 'Planificador del servidor'}
                       </h2>
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Desactivado
+                        {usesRemoteApi ? 'Externo' : 'Desactivado'}
                       </span>
                     </div>
 
                     <div className="mt-3 space-y-2 text-xs">
                       <div className="flex justify-between py-1 border-b border-slate-50">
                         <span className="text-slate-500">Horarios diarios:</span>
-                        <span className="font-semibold text-slate-800">Sin tareas programadas</span>
+                        <span className="font-semibold text-slate-800">{usesRemoteApi ? '09:00 y 15:00 · Perú' : 'Sin tareas en el servidor'}</span>
                       </div>
                       <div className="flex justify-between py-1 border-b border-slate-50">
                         <span className="text-slate-500">Protección de datos:</span>
@@ -600,7 +614,7 @@ export default function AdminView() {
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-500 leading-relaxed border border-slate-100">
-                    Las consultas se ejecutan únicamente al pulsar el botón de importación. La automatización queda para una fase posterior.
+                    {usesRemoteApi ? 'La programación depende de Windows. La web confirma las cargas recibidas, pero no puede comprobar si tu equipo está encendido o si la tarea está habilitada.' : 'La consulta directa se ejecuta en este equipo al pulsar el botón de importación. La tarea de Windows funciona de forma independiente.'}
                   </div>
                 </div>
               </div>
