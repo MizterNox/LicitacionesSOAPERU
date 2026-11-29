@@ -213,6 +213,13 @@ export function AuthModal() {
               </>
             )}
           </p>
+          <p className="text-center text-[11px] text-slate-500">
+            <a className="underline hover:text-brand-700" href="/acerca.html" target="_blank" rel="noopener noreferrer">Acerca de LicitLens</a>
+            {' · '}
+            <a className="underline hover:text-brand-700" href="/privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>
+            {' · '}
+            <a className="underline hover:text-brand-700" href="/condiciones.html" target="_blank" rel="noopener noreferrer">Condiciones</a>
+          </p>
         </form>
       </div>
     </div>

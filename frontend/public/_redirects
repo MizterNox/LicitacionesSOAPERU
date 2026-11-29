@@ -1,1 +1,2 @@
-/* /index.html 200
+# Cloudflare Pages serves existing public files first.
+# Without a top-level 404.html, unmatched client routes fall back to index.html.
