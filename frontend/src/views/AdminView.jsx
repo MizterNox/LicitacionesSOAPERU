@@ -617,7 +617,7 @@ export default function AdminView() {
                   </div>
 
                   <div className="rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-500 leading-relaxed border border-slate-100">
-                    {usesRemoteApi ? 'La programación depende de Windows. La web confirma las cargas recibidas, pero no puede comprobar si tu equipo está encendido o si la tarea está habilitada.' : 'La consulta directa se ejecuta en este equipo al pulsar el botón de importación. La tarea de Windows funciona de forma independiente.'}
+                    {usesRemoteApi ? 'La programación depende de Windows. La sección Comunicación del recolector muestra el último estado y horario recibidos; no comprueba si el equipo está encendido en este momento.' : 'La consulta directa se ejecuta en este equipo al pulsar el botón de importación. La tarea de Windows funciona de forma independiente.'}
                   </div>
                 </div>
               </div>
