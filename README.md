@@ -12,7 +12,7 @@ Este README describe la implementación actual: **Node.js + Express**, **React +
 
 La web se puede consultar desde otro equipo sin clonar el proyecto, abrir Codex o iniciar un servidor local. Render gratuito puede tardar cerca de un minuto en despertar. Los datos ya guardados siguen disponibles aunque el equipo recolector esté apagado.
 
-El inicio de sesión actual utiliza correo y contraseña propios de la aplicación. Un correo de Gmail se puede utilizar para registrarse, pero **el botón de acceso con Google y la migración a Supabase Auth siguen pendientes de la fase 5**. El registro crea usuarios normales; revisar el código no requiere compartir la cuenta administradora del propietario. El acceso a GitHub y el acceso a la aplicación son independientes.
+La autenticación admite una transición del login anterior a Supabase Auth y Google; el modo activo depende de la configuración del backend. Consulta [la guía de migración](AUTH_MIGRATION.md). En modo local legacy se utiliza correo y contraseña propios de la aplicación. Un correo de Gmail se puede utilizar para registrarse, pero escribir una dirección Gmail no equivale a entrar con Google. El botón Google solo aparece al habilitar el proveedor en Supabase. El registro crea usuarios normales; revisar el código no requiere compartir la cuenta administradora del propietario. El acceso a GitHub y el acceso a la aplicación son independientes.
 
 ## Clonar y revisar los archivos
 
@@ -179,7 +179,7 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 - Paginación y configuración central del recolector: fase 1, pendientes.
 - Mejoras de cifras y clasificación: fase 2; interfaz y pulso del recolector: fase 3.
 - Envío real de alertas por correo: fase 4, pendiente. La respuesta de prueba actual es simulada.
-- Google y migración a Supabase Auth: fase 5, pendientes. Render aloja la lógica; no reemplaza el servicio de identidad.
+- Google y Supabase Auth: integración implementada en fase 5, con transición controlada. La activación definitiva requiere configurar el cliente OAuth y probar el acceso real; véase AUTH_MIGRATION.md.
 
 ## Persistencia y despliegue
 

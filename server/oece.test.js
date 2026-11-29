@@ -173,3 +173,17 @@ test('collector rejects missing configuration, invalid key, disabled owner and i
   assert.equal(db.writes.length,0);assert.ok(!db.events.includes('begin'));
  }
 });
+
+test('Supabase-resolved imports keep internal actor IDs and recheck database admin permissions',async()=>{
+ const db=mockDb();
+ const handler=createManualImportHandler({pool:db.pool,mode:'json',clock:()=>now,
+  verifyAccessToken:async token=>{assert.equal(token,'supabase-access');return '1';}});
+ const res=response(db.events);
+ await handler({body:{package:{records:[fixture()]}},headers:{authorization:'Bearer supabase-access'}},res);
+ assert.equal(res.code,200);
+ assert.ok(db.writes.some(w=>w.collection==='cronHistory'&&w.data.ejecutado_por===1));
+ const denied=createManualImportHandler({pool:{query:async()=>({rows:[{rol:'user',activo:'true'}]})},
+  verifyAccessToken:async()=> '2',fetchPage:async()=>assert.fail('no external call')});
+ const refused=response([]);await denied({body:{},headers:{authorization:'Bearer valid-user'}},refused);
+ assert.equal(refused.code,403);
+});

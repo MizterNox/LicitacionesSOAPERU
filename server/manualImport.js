@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { hydrate,records,persist } from './database.js';
 import { ImportError,LIMITS,importOptions,fetchOecePage,mergeBatch,uploadedOeceBatch } from './oece.js';
 
-export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePage,clock=()=>new Date(),mode='online',collectorAuth={}}) {
+export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePage,clock=()=>new Date(),mode='online',collectorAuth={},verifyAccessToken}) {
  let busy=false,nextAllowed=0;
  return async (req,res) => {
   if(!pool)return res.status(503).json({detail:'La importación requiere PostgreSQL.'});
@@ -20,6 +20,9 @@ export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePag
     const digest=crypto.createHash('sha256').update(token).digest();
     if(!token||token.length>256||!crypto.timingSafeEqual(digest,Buffer.from(collectorAuth.tokenHash,'hex')))throw new ImportError('Credencial de recolector no válida.',401);
     userId=String(collectorAuth.userId);
+   } else if (verifyAccessToken) {
+    userId=String(await verifyAccessToken(token));
+    if(!/^\d+$/.test(userId))throw new ImportError('Token no válido.',401);
    } else {
     let decoded;
     try{decoded=jwt.verify(token,jwtSecret);}catch{throw new ImportError('No autenticado.',401);}
@@ -32,7 +35,7 @@ export function createManualImportHandler({pool,jwtSecret,fetchPage=fetchOecePag
    if(mode==='collector')preparedBatch.method='windows_collector';
    const wait=Math.ceil((nextAllowed-clock().getTime())/1000);
    if(busy||wait>0){res.setHeader('Retry-After',String(Math.max(wait,1)));return res.status(429).json({detail:'Espera un minuto entre importaciones manuales.'});}
-  }catch(e){return res.status(e instanceof ImportError?e.status:503).json({detail:e instanceof ImportError?e.message:'No se pudo validar la cuenta.'});}
+  }catch(e){const status=e instanceof ImportError?e.status:([401,403,409,503].includes(e.status)?e.status:503);return res.status(status).json({detail:e instanceof ImportError?e.message:(status===401?'No autenticado.':'No se pudo validar la cuenta.')});}
   busy=true;const started=clock();nextAllowed=started.getTime()+LIMITS.cooldown;
   let batch,failure;
   try{batch=preparedBatch||await fetchPage(options);}catch(e){failure=e instanceof ImportError?e:new ImportError('No se pudo consultar OECE.');}

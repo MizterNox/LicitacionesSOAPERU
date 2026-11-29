@@ -1,3 +1,4 @@
+import {getSupabase, usesSupabaseSession} from './supabase.js'
 /**
  * Cliente API centralizado para LicitLens Frontend.
  * Gestiona URL base, serialización de parámetros, timeout y cabeceras.
@@ -8,7 +9,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_URL || ''
 export const SESSION_EXPIRED_EVENT = 'auth:session-expired'
 
 // Endpoints que nunca deben disparar el refresco automático (evita bucles infinitos)
-const AUTH_NO_RETRY = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh', '/api/v1/auth/logout']
+const AUTH_NO_RETRY = ['/api/v1/auth/supabase', '/api/v1/auth/config', '/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh', '/api/v1/auth/logout']
 
 // Token de acceso mantenido únicamente en memoria (la persistencia entre recargas usa cookie HttpOnly)
 let memoryAccessToken = null
@@ -45,6 +46,21 @@ let refreshPromise = null
  * Devuelve el payload ({ access_token, user }) o null si la sesión caducó.
  */
 export function refreshAccessToken({ silent = false } = {}) {
+  if (getSupabase() && usesSupabaseSession()) {
+    if (!refreshPromise) {
+      refreshPromise = getSupabase().auth.refreshSession().then(async ({data,error}) => {
+        if (error || !data.session) return null
+        tokenStore.set(data.session.access_token)
+        const response = await fetch(`${API_BASE_URL}/api/v1/auth/supabase`, {
+          method:'POST', headers:{Authorization:`Bearer ${data.session.access_token}`},
+        })
+        if (!response.ok) return null
+        const body = await response.json()
+        return {access_token:data.session.access_token, user:body.user}
+      }).catch(() => null).finally(() => {refreshPromise = null})
+    }
+    return refreshPromise
+  }
   if (!refreshPromise) {
     const qs = silent ? '?silent=1' : ''
     refreshPromise = fetch(`${API_BASE_URL}/api/v1/auth/refresh${qs}`, {

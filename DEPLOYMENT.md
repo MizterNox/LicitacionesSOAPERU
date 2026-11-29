@@ -1,3 +1,7 @@
+# Estado de autenticación — fase 5
+
+La integración Supabase Auth/Google y los modos legacy, hybrid y supabase están documentados en [AUTH_MIGRATION.md](AUTH_MIGRATION.md). Las secciones históricas siguientes describen el despliegue anterior; que indiquen login Express no significa que Supabase Auth no pueda activarse. Consultar el modo vigente en /api/v1/auth/config.
+
 # Despliegue de LicitLens
 ## Servicios
 - Frontend: https://licitacionessoaperu.pages.dev (Cloudflare Pages)

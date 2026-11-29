@@ -11,6 +11,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createManualImportHandler } from './server/manualImport.js';
 import { connectDatabase, databaseMiddleware, requestStore } from './server/database.js';
+import {authConfig, createIdentityVerifier, resolveIdentity, legacySubject, createAccessResolver} from './server/supabaseAuth.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -62,6 +63,13 @@ const fallbackStore = createStore({
 const pool = connectDatabase();
 if (pool) await pool.query('select 1 from licitlens.records limit 1');
 const store = requestStore(fallbackStore);
+const AUTH_CONFIG = authConfig();
+const verifyIdentity = createIdentityVerifier(AUTH_CONFIG);
+const importAccessResolver = createAccessResolver({config:AUTH_CONFIG, jwtSecret:JWT_SECRET, verifyIdentity,
+  findBySubject:async subject => {
+    const {rows} = await pool.query("select data from licitlens.records where collection='users' and data->>'supabase_user_id'=$1", [subject]);
+    return rows.length === 1 ? rows[0].data : null;
+  }});
 const loginRateLimiter = createRateLimiter(5, 15 * 60 * 1000);
 const loginIpRateLimiter = createRateLimiter(20, 15 * 60 * 1000);
 const registerRateLimiter = createRateLimiter(10, 15 * 60 * 1000);
@@ -141,25 +149,22 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  if (!token) {
-    return res.status(401).json({ detail: 'No autenticado. Inicie sesión para continuar.' });
-  }
+async function requireAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+  if (!token) return res.status(401).json({detail:'No autenticado. Inicie sesión para continuar.'});
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    if (decoded.type !== 'access') {
-      return res.status(401).json({ detail: 'Token inválido.' });
+    let user;
+    if (AUTH_CONFIG.mode !== 'supabase') {
+      try { user = store.users.find(u => String(u.id) === legacySubject(token, JWT_SECRET)); }
+      catch (error) { if (!AUTH_CONFIG.enabled) throw error; }
     }
-    const user = store.users.find((u) => u.id === Number(decoded.sub));
-    if (!user || !user.activo) {
-      return res.status(401).json({ detail: 'Usuario no válido o desactivado.' });
-    }
+    if (!user && AUTH_CONFIG.enabled) user = resolveIdentity(store, await verifyIdentity(token));
+    if (!user?.activo) return res.status(401).json({detail:'Usuario no válido o desactivado.'});
     req.user = user;
-    next();
-  } catch {
-    return res.status(401).json({ detail: 'Token de acceso inválido o expirado.' });
+    return next();
+  } catch (error) {
+    return res.status(error.status || 401).json({detail:error.status ? error.message : 'No se pudo verificar la sesión.'});
   }
 }
 
@@ -184,10 +189,40 @@ app.get(['/health', '/api/v1/health'], async (req,res) => {
       demo_users_enabled:!pool && SEED_DEMO_USERS, timestamp:new Date().toISOString()});
   } catch { return res.status(503).json({status:'unhealthy',database_connected:false}); }
 });
-app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET}));
-app.post('/api/v1/etl/import-json', createManualImportHandler({pool,jwtSecret:JWT_SECRET,mode:'json'}));
+app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET,verifyAccessToken:importAccessResolver}));
+app.post('/api/v1/etl/import-json', createManualImportHandler({pool,jwtSecret:JWT_SECRET,mode:'json',verifyAccessToken:importAccessResolver}));
 app.post('/api/v1/etl/collector', createManualImportHandler({pool,mode:'collector',collectorAuth:{tokenHash:process.env.COLLECTOR_TOKEN_SHA256,userId:process.env.COLLECTOR_USER_ID}}));
+// Public configuration contains only a publishable key; never service credentials.
+let googleSettings = {checked:0, enabled:false};
+app.get('/api/v1/auth/config', async (_req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (!AUTH_CONFIG.enabled) return res.json(AUTH_CONFIG);
+  if (Date.now() - googleSettings.checked > 60000) {
+    try {
+      const response = await fetch(AUTH_CONFIG.url+'/auth/v1/settings', {
+        headers:{apikey:AUTH_CONFIG.publishableKey}, redirect:'error', signal:AbortSignal.timeout(5000)});
+      if (!response.ok) throw Error();
+      const settings = await response.json();
+      googleSettings = {checked:Date.now(), enabled:settings.external?.google === true};
+    } catch { googleSettings = {checked:Date.now(), enabled:false}; }
+  }
+  return res.json({...AUTH_CONFIG, googleEnabled:googleSettings.enabled});
+});
 if (pool) app.use('/api', databaseMiddleware(pool));
+app.post('/api/v1/auth/supabase', async (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (!AUTH_CONFIG.enabled) return res.status(409).json({detail:'Supabase Auth todavía no está activado.'});
+  const header = req.headers.authorization || '';
+  try {
+    const identity = await verifyIdentity(header.startsWith('Bearer ') ? header.slice(7).trim() : '');
+    const user = resolveIdentity(store, identity, {create:true});
+    return res.json({user:serializeUser(user)});
+  } catch (error) { return res.status(error.status || 503).json({detail:error.status ? error.message : 'No se pudo vincular la cuenta.'}); }
+});
+app.use(['/api/v1/auth/login','/api/v1/auth/register','/api/v1/auth/refresh'], (_req,res,next) => {
+  if (AUTH_CONFIG.mode === 'supabase') return res.status(409).json({detail:'Esta instalación utiliza Supabase Auth. Actualiza la página para iniciar sesión.'});
+  return next();
+});
 
 // =========================================================================
 // AUTENTICACIÓN (/api/v1/auth/*)
@@ -256,7 +291,7 @@ app.post('/api/v1/auth/login', async (req, res, next) => {
   }
 
   const user = store.users.find((u) => u.email === email);
-  const valid = user
+  const valid = user && typeof user.password_hash === 'string'
     ? await bcrypt.compare(password, user.password_hash)
     : (await bcrypt.compare(password, DUMMY_HASH), false);
 

@@ -3,7 +3,8 @@ import { useAuth } from '../../store/AuthContext.jsx'
 import { Icon, LogoMark } from '../ui/Icon.jsx'
 
 export function AuthModal() {
-  const { isAuthModalOpen, closeAuthModal, authModalTab, setAuthModalTab, login, register, sessionNotice } = useAuth()
+  const { isAuthModalOpen, closeAuthModal, authModalTab, setAuthModalTab, login, register, sessionNotice,
+    loginWithGoogle, googleEnabled, isLoading: authInitializing } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -34,7 +35,6 @@ export function AuthModal() {
       setPassword('')
       setNombre('')
     } catch (err) {
-      console.error('Error de autenticación:', err)
       setError(err.message || 'Error al procesar la solicitud.')
     } finally {
       setLoading(false)
@@ -112,6 +112,22 @@ export function AuthModal() {
             </div>
           )}
 
+          {googleEnabled && (
+            <div className="space-y-3">
+              <button type="button" disabled={loading || authInitializing}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                onClick={async () => {
+                  setLoading(true)
+                  setError(null)
+                  try { await loginWithGoogle() }
+                  catch (err) { setError(err.message); setLoading(false) }
+                }}>
+                Continuar con Google
+              </button>
+              <p className="text-center text-[11px] text-slate-400">o utiliza tu correo y contraseña</p>
+            </div>
+          )}
+
           {!isLogin && (
             <div>
               <label className="field-label mb-1">Nombre o Razón Social</label>
@@ -159,7 +175,7 @@ export function AuthModal() {
           <div className="pt-2">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || authInitializing}
               className="btn-primary w-full h-10 text-xs font-bold justify-center shadow-md active:scale-[0.99] disabled:opacity-60"
             >
               {loading ? (
