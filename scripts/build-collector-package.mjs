@@ -7,7 +7,7 @@ const bundle = path.join(root, 'outputs', 'collector-portable', 'Recolector-Lici
 const modules = ['scripts/run-collector.mjs', 'scripts/collector-client.mjs', 'scripts/windows-secret.mjs',
   'scripts/sync-oece-local.mjs', 'scripts/portable.mjs', 'scripts/transfer.mjs',
   'scripts/heartbeat.mjs','scripts/collector-observed.mjs','scripts/install-heartbeat.mjs',
-  'scripts/read-collector-schedule.ps1','scripts/install-heartbeat-task.ps1','scripts/run-heartbeat-task.ps1',
+  'scripts/read-collector-schedule.ps1','scripts/install-heartbeat-task.ps1','scripts/run-heartbeat-task.ps1','scripts/run-heartbeat-hidden.vbs',
   'server/collectorCommunication.js',
   'server/oece.js', 'server/scorer.js', 'server/oeceCore.js', 'server/oeceHttp.js', 'server/oeceDetails.js', 'server/oeceSource.js', 'server/collectorProtocol.js', 'shared/procurement.js'];
 const launchers = ['Preparar transferencia.cmd', 'Activar en este equipo.cmd',

@@ -8,6 +8,11 @@ $previous=$null;try{$previous=$folder.GetTask($name)}catch{}
 if($previous -and $previous.Definition.RegistrationInfo.Source -ne 'LicitacionesSOAPERU'){throw 'La tarea existente es ajena a LicitLens; no se modificó.'}
 if($Remove){if($previous){$folder.DeleteTask($name,0)};Write-Output 'Pulso retirado; extracción y credencial conservadas.';exit 0}
 if(-not(Test-Path -LiteralPath (Join-Path $StateDirectory 'credential.dpapi'))){throw 'No se encontró la activación existente.'}
+$hostExe=Join-Path $env:SystemRoot 'System32\wscript.exe'
+$runner=Join-Path $PSScriptRoot 'run-heartbeat-hidden.vbs'
+$heartbeat=Join-Path $PSScriptRoot 'heartbeat.mjs'
+$nodeExe=(Get-Command node -ErrorAction Stop).Source
+foreach($required in @($hostExe,$runner,$heartbeat)){if(-not(Test-Path -LiteralPath $required)){throw 'Falta un archivo del lanzador oculto del pulso.'}}
 $definition=$service.NewTask(0)
 $definition.RegistrationInfo.Source='LicitacionesSOAPERU'
 $definition.RegistrationInfo.Description='Informa comunicación de LicitLens cada cinco minutos, sin consultar OECE ni extraer procesos.'
@@ -19,9 +24,10 @@ $trigger=$definition.Triggers.Create(2);$trigger.DaysInterval=1
 $trigger.StartBoundary=[DateTimeOffset]::Now.AddMinutes(5).ToString('yyyy-MM-ddTHH:mm:sszzz')
 $trigger.Repetition.Interval='PT5M';$trigger.Repetition.Duration='P1D';$trigger.Enabled=$true
 $action=$definition.Actions.Create(0)
-$action.Path=Join-Path $PSHOME 'powershell.exe'
-$runner=Join-Path $PSScriptRoot 'run-heartbeat-task.ps1'
-$action.Arguments='-NoProfile -NonInteractive -WindowStyle Hidden -File "'+$runner+'" -StateDirectory "'+$StateDirectory+'" -Mode '+$Mode
+$action.Path=$hostExe
+# The GUI script host creates Node hidden from the start; PowerShell -WindowStyle
+# Hidden can briefly flash its console before applying the window style.
+$action.Arguments='//B //NoLogo "'+$runner+'" "'+$nodeExe+'" "'+$heartbeat+'" "'+$StateDirectory+'" '+$Mode
 $action.WorkingDirectory=Split-Path -Parent $PSScriptRoot
 $task=$folder.RegisterTaskDefinition($name,$definition,6,$identity,$null,3,$null)
 if(-not $task.Enabled){throw 'La tarea no quedó habilitada.'}

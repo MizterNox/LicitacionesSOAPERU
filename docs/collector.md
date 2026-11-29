@@ -76,6 +76,8 @@ Usa la carpeta que ya contiene `credential.dpapi`, no la del código. La instala
 
 En el paquete portátil ya activado, ejecuta **Instalar pulso.cmd**. Registra **SOAPERU-OECE-Pulso-Presentacion** para la comunicación, mientras **Actualizar ahora.cmd** sigue siendo la extracción manual. No repitas transferencia ni activación. Al cambiar de carpeta, vuelve a instalar el pulso para actualizar su ruta.
 
+La tarea usa `wscript.exe` de Windows para iniciar Node con la ventana oculta desde el arranque. Requiere Windows Script Host disponible; no cambia políticas de Windows. Si una instalación anterior abre una consola brevemente cada cinco minutos, actualiza los archivos y vuelve a instalar el pulso. El instalador comprueba que el lanzador oculto pueda completar una comunicación.
+
 Para retirar solo la tarea de comunicación principal:
 
 ```sh
