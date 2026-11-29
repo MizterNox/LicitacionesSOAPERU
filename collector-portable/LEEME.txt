@@ -62,9 +62,14 @@ de pendientes. No inventa el numero ni garantiza procesos nuevos en cada carga.
 No reintenta cargas. Si falta confirmacion revisa el historial antes de repetir.
 Comprobar OECE.cmd sigue siendo una prueba de una pagina sin carga, no usa
 la configuracion central. La web no inicia Windows ni comprueba si esta encendido.
-No instala tareas ni pulsa periodicamente. No cambia backend, BD o login.
+Actualizar ahora.cmd intenta informar comunicacion antes y despues del ETL.
+Para un pulso independiente cada cinco minutos usa Instalar pulso.cmd.
+Necesita sesion Windows iniciada, Internet y el mismo usuario de activacion.
+Instala SOAPERU-OECE-Pulso-Presentacion: no programa extracciones de OECE.
+La extraccion de este paquete sigue siendo manual. No cambia BD ni login.
 Comparte la credencial dedicada de carga ya existente: revocarla afecta a ambos
-equipos. No permite revocar solo el segundo equipo ni distinguirlos en auditoria.
+equipos. Un identificador aleatorio distingue instalaciones actualizadas y sus
+ejecuciones, pero no permite revocar solo el segundo equipo.
 Para credenciales independientes hara falta una ampliacion futura del backend.
 No se afirma que el paquete este activado o probado en el segundo equipo.
 
@@ -73,9 +78,15 @@ Extrae el nuevo paquete en una carpeta nueva y ejecuta Actualizar ahora.cmd
 con el mismo usuario Windows. La credencial sigue en LOCALAPPDATA.
 No repitas Activar en este equipo ni Preparar transferencia para actualizar.
 No borres la carpeta privada RecolectorPresentacion al cambiar los archivos.
+Ejecuta Instalar pulso.cmd desde la nueva carpeta para actualizar la ruta de
+su tarea. No vuelvas a activar. El panel muestra ultima comunicacion recibida,
+configuracion aplicada al confirmar pagina y extraccion manual sin horario.
+Sin comunicacion reciente no se puede concluir que Windows este apagado.
 El recolector anterior sigue compatible, pero no aplica configuracion ni cursor.
 
 CIERRE
+Ejecuta Retirar pulso.cmd antes de eliminar el paquete. Retira solo la tarea
+de comunicacion; no elimina credenciales ni revoca el acceso compartido.
 Tras la presentacion, elimina la carpeta privada RecolectorPresentacion del
 usuario del segundo equipo y las copias del paquete/transferencia que sobren.
 Esto retira la copia local; no revoca la credencial compartida en Render.

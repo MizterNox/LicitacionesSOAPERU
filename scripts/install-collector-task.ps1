@@ -14,7 +14,7 @@ $previous = $null
 try { $previous = $folder.GetTask($name) } catch {}
 if ($previous -and $previous.Definition.RegistrationInfo.Source -ne 'LicitacionesSOAPERU') { throw 'Ya existe una tarea ajena con ese nombre. No se modificó.' }
 $definition = $service.NewTask(0)
-$definition.RegistrationInfo.Description = 'Extrae una página oficial OECE y actualiza LicitLens en Render/Supabase a las 09:00 y 15:00 de Perú.'
+$definition.RegistrationInfo.Description = 'Extrae páginas oficiales OECE con configuración central y actualiza LicitLens a las 09:00 y 15:00 de Perú.'
 $definition.RegistrationInfo.Source = 'LicitacionesSOAPERU'
 $definition.Principal.UserId = $identity
 $definition.Principal.LogonType = 3
@@ -58,3 +58,5 @@ $status = [ordered]@{installed=$true;task=$name;windows_user=$identity;times_per
 $status | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $StateDirectory 'installation.json') -Encoding UTF8
 Write-Host 'Listo: actualizaciones a las 09:00 y 15:00. La web sigue en Cloudflare.'
 Write-Host 'El equipo debe estar encendido, con Internet y con tu sesión de Windows iniciada.'
+& $nodeExe (Join-Path $PSScriptRoot 'install-heartbeat.mjs') '--state-dir' $StateDirectory '--mode' 'scheduled'
+if($LASTEXITCODE -ne 0){Write-Warning 'La extracción quedó instalada, pero no se pudo habilitar el pulso periódico. Revisa su instalación por separado.'}

@@ -28,10 +28,11 @@ function NavItem({ it, collapsed }) {
     <NavLink
       to={it.path}
       title={it.label}
+      aria-label={it.label}
       onClick={() => dispatch({ type: 'CLOSE_MOBILE_NAV' })}
       className={({ isActive }) =>
         `group relative flex h-9 items-center gap-3 rounded-lg text-[13px] font-semibold transition-colors ${
-          collapsed ? 'justify-center px-0' : 'px-3'
+          collapsed ? 'px-3 lg:justify-center lg:px-0' : 'px-3'
         } ${
           isActive
             ? 'bg-brand-500/20 text-white font-bold'
@@ -45,7 +46,7 @@ function NavItem({ it, collapsed }) {
           <span className={isActive ? 'text-brand-300' : 'text-ink-400 transition-colors group-hover:text-ink-100'}>
             <Icon name={it.icon} className="h-[18px] w-[18px] shrink-0" />
           </span>
-          <span className={`min-w-0 flex-1 truncate ${collapsed ? 'hidden' : ''}`}>{it.label}</span>
+          <span className={`min-w-0 flex-1 truncate ${collapsed ? 'lg:hidden' : ''}`}>{it.label}</span>
         </>
       )}
     </NavLink>
@@ -71,31 +72,34 @@ export default function Sidebar() {
     <aside
       className={`relative z-50 flex h-full w-[264px] shrink-0 flex-col border-r border-ink-800 bg-ink-950 text-ink-100 transition-all duration-200 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-2xl ${
         state.mobileNavOpen ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full'
-      } max-lg:transition-transform lg:${c ? 'w-[78px]' : 'w-[244px]'}`}
+      } max-lg:transition-transform ${c ? 'lg:w-[78px]' : 'lg:w-[244px]'}`}
       aria-label="Navegación principal"
     >
       {/* Logo */}
-      <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 ${c ? 'justify-center px-0' : 'px-3 sm:px-4'}`}>
+      <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 px-3 sm:px-4 ${c ? 'lg:h-auto lg:flex-col lg:justify-center lg:gap-2 lg:px-0 lg:py-3' : ''}`}>
         <LogoMark className="h-8 w-8 shrink-0" />
-        <div className={`min-w-0 leading-tight ${c ? 'hidden' : ''}`}>
+        <div className={`min-w-0 leading-tight ${c ? 'lg:hidden' : ''}`}>
           <p className="truncate text-[15px] font-extrabold tracking-tight text-white">LicitLens</p>
           <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-400">SEACE · Perú</p>
         </div>
         <button
           onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
-          className="icon-btn-dark ml-auto hidden shrink-0 lg:inline-flex"
+          className={`icon-btn-dark ml-auto hidden shrink-0 lg:inline-flex ${c ? 'lg:ml-0' : ''}`}
           title={c ? 'Expandir menú' : 'Colapsar menú'}
           aria-label={c ? 'Expandir menú' : 'Colapsar menú'}
+          aria-expanded={!c}
+          aria-controls="primary-navigation"
         >
           <Icon name="chevrons-left" className={`h-4 w-4 transition-transform duration-200 ${c ? 'rotate-180' : ''}`} />
         </button>
+        <button type="button" onClick={()=>dispatch({type:'CLOSE_MOBILE_NAV'})} className="icon-btn-dark ml-auto lg:hidden" aria-label="Cerrar menú"><Icon name="x" className="h-4 w-4"/></button>
       </div>
 
       {/* Navegación principal (Panel Admin visible solo para administradores) */}
-      <nav className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav id="primary-navigation" className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {sections.map((sec) => (
           <div key={sec.section}>
-            <p className={`mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-500 ${c ? 'hidden' : ''}`}>
+            <p className={`mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-500 ${c ? 'lg:hidden' : ''}`}>
               {sec.section}
             </p>
             <div className="space-y-0.5">

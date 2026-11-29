@@ -1,4 +1,4 @@
-# Recolector: fase 1 — datos y extracción
+# Recolector: extracción y comunicación
 
 El recolector Node.js se ejecuta en Windows y consulta la API oficial OECE. Render recibe los lotes y conserva datos, configuración, avance y auditoría en PostgreSQL. No se cambia la programación Windows de las 09:00 y 15:00 ni la cuenta administradora interna `1`.
 
@@ -43,8 +43,47 @@ Un cierre de ofertas requiere un `tender.tenderPeriod` válido, con fin posterio
 
 Actualiza el código del repositorio usado por la tarea Windows. Para el equipo de presentación usa un paquete nuevo generado con `node scripts/build-collector-package.mjs` y extraído en una carpeta nueva. Ejecuta **Actualizar ahora.cmd** con el mismo usuario Windows que hizo la activación. La credencial sigue en `%LOCALAPPDATA%\LicitLens\RecolectorPresentacion`; **no vuelvas a activar ni prepares otra transferencia**.
 
-El backend admite temporalmente el recolector anterior de una página para facilitar el despliegue. Sus cargas no aplican la configuración central ni avanzan el cursor; el panel advierte si la última carga provino de esa versión. Ambos equipos comparten la credencial actual y las reservas de ejecución; esta fase no añade identidades por dispositivo.
+El backend admite temporalmente el recolector anterior de una página para facilitar el despliegue. Sus cargas no aplican la configuración central ni avanzan el cursor; el panel advierte si la última carga provino de esa versión. Los clientes de fase 1 y 2 también siguen funcionando, aunque no informan su instalación. Ambos equipos comparten la credencial actual y las reservas de ejecución.
 
 `Comprobar OECE.cmd` sigue siendo una prueba de una página, sin carga, y no ejecuta un recorrido configurado. Las pruebas automáticas usan respuestas simuladas y una base transaccional simulada; no conectan con producción.
 
 La configuración se guarda dentro del documento JSON existente `settings/app`; no se modifica el esquema SQL y no hace falta una migración DDL para esta fase.
+
+## Comunicación del recolector: fase 3
+
+El panel Admin muestra hasta cuatro instalaciones recientes, identificadas por un UUID aleatorio guardado en `device.json` junto al estado privado. No se envían el nombre del equipo ni el usuario Windows. El UUID distingue carpetas de estado; no es una identidad física ni una credencial independiente. El historial de las nuevas ejecuciones conserva ese identificador.
+
+El pulso autenticado envía menos de 2 KiB a `POST /api/v1/etl/collector/heartbeat`: modo, versión del cliente, estado de sus tareas y próximo horario real leído del Programador de tareas. Solo actualiza la comunicación en `settings/app`, bajo la misma reserva transaccional que el recolector. No consulta OECE, carga procesos, avanza el cursor ni crea entradas de historial. No requiere migración SQL ni cambios de autenticación.
+
+- **Última comunicación**: hora de recepción del servidor, no el reloj informado por el cliente. Se considera reciente durante doce minutos.
+- **Última ejecución**: plan y resultado recibidos por el backend para esa instalación; recibir un pulso no demuestra una extracción.
+- **Configuración aplicada**: se confirma únicamente cuando el backend guarda una página. El pulso no puede declarar una revisión aplicada.
+- **Actualización pendiente**: la revisión aplicada difiere de la guardada o todavía no existe una página confirmada para esa instalación.
+- **Próximo horario**: el que Windows reporta para la tarea de extracción. Un horario pasado se marca como pendiente de actualizar. El portátil indica extracción manual, sin horario.
+- **Sin comunicación reciente**: puede deberse a suspensión, falta de red, cierre de sesión o una tarea detenida. No confirma que Windows esté apagado. Un fallo de lectura de tareas conserva el estado como no informado.
+
+El panel consulta cada sesenta segundos mientras está visible y conserva los cambios del formulario que aún no se han guardado. La comunicación no ejecuta comandos remotos ni inicia Windows.
+
+### Instalar el pulso en Windows
+
+Con Node.js 22 o superior y el mismo usuario que puede abrir la credencial existente, desde el repositorio actualizado:
+
+```sh
+node scripts/install-heartbeat.mjs --state-dir RUTA_ABSOLUTA_DEL_ESTADO_PRIVADO --mode scheduled
+```
+
+Usa la carpeta que ya contiene `credential.dpapi`, no la del código. La instalación comprueba un pulso, registra **SOAPERU-OECE-Pulso** y verifica una ejecución inmediata de esa tarea. Se repite cada cinco minutos con la sesión Windows iniciada. No requiere elevación. La tarea de extracción **SOAPERU-OECE-Recolector**, sus horarios de 09:00 y 15:00 y la credencial permanecen iguales. Las instalaciones nuevas mediante `install-collector-task.ps1` incluyen este paso.
+
+En el paquete portátil ya activado, ejecuta **Instalar pulso.cmd**. Registra **SOAPERU-OECE-Pulso-Presentacion** para la comunicación, mientras **Actualizar ahora.cmd** sigue siendo la extracción manual. No repitas transferencia ni activación. Al cambiar de carpeta, vuelve a instalar el pulso para actualizar su ruta.
+
+Para retirar solo la tarea de comunicación principal:
+
+```sh
+node scripts/install-heartbeat.mjs --state-dir RUTA_ABSOLUTA_DEL_ESTADO_PRIVADO --mode scheduled --remove
+```
+
+En presentación usa **Retirar pulso.cmd**, también antes de borrar el paquete al terminar. Ninguno de estos comandos elimina credenciales o datos, revoca el acceso compartido ni retira la tarea de extracción.
+
+Las ejecuciones actualizadas intentan un pulso antes y después del ETL aunque no se haya instalado la tarea periódica. Estos intentos tienen cinco segundos de espera y su fallo no invalida una carga confirmada ni provoca reintentos. El pulso independiente admite noventa segundos para despertar Render; la lectura de tareas tiene cinco segundos. `heartbeat.json` conserva únicamente el resultado más reciente, sin credenciales.
+
+Un pulso cada cinco minutos puede mantener despierto Render mientras Windows tenga sesión y conexión. Consume las horas de la instancia gratuita existente; no crea un servicio de pago. Consulta [los límites del plan gratuito de Render](https://render.com/docs/free).

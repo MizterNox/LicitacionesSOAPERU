@@ -25,6 +25,7 @@ export const DEFAULT_FILTERS = {
   soloMenores: false, // Solo modalidad menor confirmada por la fuente.
   primaryTag: 'todas',
   soloRelevantesTI: false,
+  especialidad: 'todos',
 }
 
 const initialState = {
@@ -94,8 +95,12 @@ function reducer(state, action) {
       return { ...state, query: action.query }
     case 'SET_SORT':
       return { ...state, sort: action.sort }
-    case 'SET_FILTER':
-      return { ...state, filters: { ...state.filters, [action.key]: action.value } }
+    case 'SET_FILTER': {
+      const next={...state.filters,[action.key]:action.value}
+      if(action.key==='especialidad')next.soloRelevantesTI=action.value==='TI'
+      if(action.key==='soloRelevantesTI')next.especialidad=action.value?'TI':'todos'
+      return {...state,filters:next}
+    }
     case 'TOGGLE_SOLO_MENORES':
       return { ...state, filters: { ...state.filters, soloMenores: !state.filters.soloMenores } }
     case 'CLEAR_FILTERS':

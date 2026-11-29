@@ -5,7 +5,8 @@ import {Writable} from 'node:stream';
 import {createInterface} from 'node:readline/promises';
 import {protectSecret, unprotectSecret} from './windows-secret.mjs';
 import {encryptTransfer, decryptTransfer} from './transfer.mjs';
-import {runCollector} from './run-collector.mjs';
+import {runObservedCollector} from './collector-observed.mjs';
+import {installHeartbeat} from './install-heartbeat.mjs';
 import {syncFromComputer} from './sync-oece-local.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,6 +64,9 @@ try {
     const result = await syncFromComputer({dryRun:true});
     console.log(JSON.stringify(result, null, 2));
     console.log('Consulta OECE terminada; no se cargo nada a Render.');
+  } else if (action === 'install-pulse' || action === 'remove-pulse') {
+    console.log(JSON.stringify(await installHeartbeat(stateDirectory(),'portable',{remove:action==='remove-pulse'})));
+    console.log(action==='install-pulse'?'Pulso registrado sin cambiar la activacion ni programar extracciones.':'Pulso retirado; credencial conservada.');
   } else if (action === 'run') {
     const directory = stateDirectory();
     // Check authorization before requesting official data.
@@ -74,7 +78,7 @@ try {
     const started = new Date().toISOString();
     let entry;
     try {
-      try { entry = {started, finished:null, ...await runCollector({getToken:async()=>token})}; }
+      try { entry = {started, finished:null, ...await runObservedCollector({directory,mode:'portable',getToken:async()=>token})}; }
       catch (error) { entry = {started, status:'failed', error:error.message}; process.exitCode=1; }
       entry.finished = new Date().toISOString();
       const log = path.join(directory, 'runs.jsonl');
@@ -83,7 +87,7 @@ try {
       console.log(JSON.stringify(entry, null, 2));
       console.log('En la web, Actualizar historial consulta el resultado. Una carga puede tener cero procesos nuevos.');
     } finally { await handle.close(); await fs.unlink(lock); }
-  } else { throw Error('Accion no valida: export, import, check, diagnose o run.'); }
+  } else { throw Error('Accion no valida: export, import, check, diagnose, run, install-pulse o remove-pulse.'); }
 } catch (error) {
   // Never print child-process output, secret values, or stack traces.
   const known = error.code === 'ENOENT' ? 'Falta un archivo necesario. Revisa la activacion y las rutas.' :

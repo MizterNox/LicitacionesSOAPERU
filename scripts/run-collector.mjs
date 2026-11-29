@@ -3,6 +3,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {unprotectSecret} from './windows-secret.mjs';
 import {runIncrementalCollector} from './collector-client.mjs';
+import {runObservedCollector} from './collector-observed.mjs';
 export const runCollector=runIncrementalCollector;
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -10,7 +11,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
  if(flag!=='--state-dir'||!directory||extra.length)throw Error('Uso: node scripts/run-collector.mjs --state-dir DIRECTORIO_PRIVADO');
  const started=new Date().toISOString();let entry;
  try {
-  const result=await runCollector({getToken:async()=>unprotectSecret(await fs.readFile(path.join(directory,'credential.dpapi'),'utf8'))});
+  const result=await runObservedCollector({directory,mode:'scheduled',getToken:async()=>unprotectSecret(await fs.readFile(path.join(directory,'credential.dpapi'),'utf8'))});
   entry={started,finished:new Date().toISOString(),...result};
  }catch(error){entry={started,finished:new Date().toISOString(),status:'failed',error:error.message};process.exitCode=1;}
  // Only bounded summaries; raw records and credentials are never logged.

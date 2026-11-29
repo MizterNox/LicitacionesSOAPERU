@@ -30,3 +30,5 @@ outputs/
 transferencia.cifrada.json
 runs.jsonl
 ejecucion.lock
+device.json
+heartbeat.json

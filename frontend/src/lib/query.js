@@ -7,9 +7,14 @@ export function toApiFilters(state) {
   if(f.estado==='Vigente')params.vigentes='true';
   else if(f.estado&&f.estado!=='todos')params.estado=f.estado;
   if(f.soloMenores)params.solo_menores='true';
-  if(f.soloRelevantesTI)params.classification_ti='TI';
+  if(['TI','NO_TI','POR_REVISAR'].includes(f.especialidad))params.classification_ti=f.especialidad;
+  else if(f.soloRelevantesTI)params.classification_ti='TI';
   if(f.valorMin!==''&&f.valorMin!=null)params.monto_min=f.valorMin;
   if(f.valorMax!==''&&f.valorMax!=null)params.monto_max=f.valorMax;
   if(state.query?.trim())params.q=state.query.trim();
   return params;
+}
+export function advancedFilterCount(f={}) {
+  return Object.entries({tipo:'Todos',entidad:'todas',region:'todas',estado:'todos',rubro:'todos',valorMin:'',valorMax:'',plazo:'todas',fecha:'todos',primaryTag:'todas'})
+    .filter(([key,empty])=>f[key]!=null&&f[key]!==empty).length;
 }

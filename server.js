@@ -198,6 +198,7 @@ const collectorHandlers=createCollectorHandlers({pool,collectorAuth});
 const legacyCollector=createManualImportHandler({pool,mode:'collector',collectorAuth});
 app.post('/api/v1/etl/collector/plan',collectorHandlers.plan);
 app.post('/api/v1/etl/collector/finish',collectorHandlers.finish);
+app.post('/api/v1/etl/collector/heartbeat',collectorHandlers.heartbeat);
 app.post('/api/v1/etl/collector',(req,res)=>req.body?.protocol_version===2?collectorHandlers.upload(req,res):legacyCollector(req,res));
 // Public configuration contains only a publishable key; never service credentials.
 let googleSettings = {checked:0, enabled:false};

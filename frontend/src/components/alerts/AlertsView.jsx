@@ -1,3 +1,4 @@
+import {ClassificationBadge} from '../dashboard/Assessment.jsx'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { alertsApi } from '../../lib/api.js'
@@ -238,6 +239,7 @@ export function AlertsView() {
 
                     {/* Criterios activos */}
                     <div className="mt-3 flex flex-wrap gap-1.5">
+                      {crit.classification_ti&&<ClassificationBadge value={crit.classification_ti}/>}
                       {crit.rubro && <RubroBadge rubro={crit.rubro} />}
                       {crit.tipo && <TipoObjetoBadge tipo={crit.tipo} />}
                       {crit.q && (

@@ -6,6 +6,7 @@ import {createCollectorHandlers} from './collectorRoutes.js';
 import {records,emptyStore} from './database.js';
 import {normalizeRecord,mergeBatch} from './oece.js';
 import {recordState,confirmedDeadline,fetchOeceDetail} from './oeceDetails.js';
+import {RECENT_MS,communicationView,recordHeartbeat} from './collectorCommunication.js';
 
 const now=new Date('2026-11-29T17:00:00Z');
 const opts={startDate:'2026-11-22',endDate:'2026-11-29',target:'Todos'};
@@ -80,7 +81,7 @@ function database(config={}) {
     db.events.push(sql);
     if(sql.includes("data->>'rol'"))return {rows:[{rol:db.role,activo:db.active}]};
     if(sql==='begin')pending=new Map(committed);
-    if(sql.startsWith('select collection'))return {rows:[...pending.values()].map(r=>({...r,data:JSON.parse(r.data)}))};
+    if(sql.startsWith('select collection'))return {rows:[...pending.values()].filter(r=>!sql.includes("where collection='settings'")||r.collection==='settings').map(r=>({...r,data:JSON.parse(r.data)}))};
     if(sql.startsWith('insert into'))pending.set(args[0]+':'+args[1],{collection:args[0],id:args[1],data:args[2]});
     if(sql.startsWith('delete from'))pending.delete(args[0]+':'+args[1]);
     if(sql==='commit'){if(db.failCommit)throw Error('test commit failed');committed=pending;}
@@ -166,4 +167,41 @@ test('disabled owners, non-admin roles and wrong tokens cannot open transactions
     const res=await db.call('plan',{protocol_version:2,run_id:crypto.randomUUID()},scenario==='token'?'invalid':undefined);
     assert.equal(res.code,scenario==='role'?403:401);assert.equal(db.events.includes('begin'),false);
   }
+});
+const pulse=(id=crypto.randomUUID())=>({device_id:id,mode:'scheduled',client_version:3,schedule:{state:'enabled',next_run:'2026-11-30T14:00:00Z'},pulse_task:'enabled'});
+test('heartbeats only update settings, preserve processes and cursor, require the collector token and commit before acknowledgement',async()=>{
+  const db=database();const job=(await db.plan()).data.job;await db.call('upload',uploadBody(job));
+  const progress=db.read('settings:app').collector.progress,history=db.all('cronHistory'),tenders=db.all('tenders');
+  db.events.length=0;const sent=pulse();const result=await db.call('heartbeat',sent);
+  assert.equal(result.code,200);assert.equal(result.data.status,'received');assert.equal(result.data.server_time,now.toISOString());
+  assert.deepEqual(db.read('settings:app').collector.progress,progress);assert.deepEqual(db.all('cronHistory'),history);assert.deepEqual(db.all('tenders'),tenders);
+  assert.ok(db.events.includes("select collection,id,data from licitlens.records where collection='settings' and id='app'"));
+  assert.ok(!db.events.includes('select collection,id,data from licitlens.records order by collection,id'));
+  assert.equal(db.events.at(-2),'commit');assert.equal(db.events.at(-1),'response');
+  assert.equal((await db.call('heartbeat',sent,'not-the-token')).code,401);
+  db.failCommit=true;db.now=new Date(now.getTime()+60000);
+  assert.equal((await db.call('heartbeat',sent)).code,503);
+  assert.equal(db.read('settings:app').collector.communication.installations[0].last_seen_at,now.toISOString());
+});
+test('a pulse cannot claim applied configuration; a confirmed page applies it and records its installation execution',async()=>{
+  const db=database();const id=crypto.randomUUID();await db.call('heartbeat',pulse(id));
+  let collector=db.read('settings:app').collector;
+  assert.equal(communicationView(collector,now).installations[0].update_pending,true);
+  assert.equal(collector.communication.installations[0].last_applied_config,null);
+  assert.equal((await db.call('heartbeat',{...pulse(id),applied_revision:1})).code,422);
+  const plan=await db.call('plan',{protocol_version:2,run_id:crypto.randomUUID(),device_id:id,device_mode:'scheduled'});
+  assert.equal(plan.code,200);await db.call('upload',uploadBody(plan.data.job));
+  collector=db.read('settings:app').collector;
+  const item=communicationView(collector,now).installations[0];assert.equal(item.update_pending,false);assert.equal(item.last_applied_config.revision,1);assert.equal(item.last_execution.status,'PARTIAL');
+  await db.call('heartbeat',pulse(id));assert.equal(db.read('settings:app').collector.communication.installations[0].last_execution.status,'PARTIAL');
+});
+test('communication freshness, pending changes and reported schedules stay distinct and bounded',()=>{
+  const collector=defaultCollector();assert.equal(communicationView(collector,now).installations.length,0);
+  const body=pulse();recordHeartbeat(collector,body,now);
+  let item=communicationView(collector,now).installations[0];assert.equal(item.recency,'recent');assert.equal(item.update_pending,true);
+  item=communicationView(collector,new Date(now.getTime()+RECENT_MS+1)).installations[0];assert.equal(item.recency,'stale');
+  item=communicationView(collector,new Date('2026-12-01T17:00:00Z')).installations[0];assert.equal(item.next_run_expired,true);
+  for(let n=1;n<=5;n++)recordHeartbeat(collector,pulse(),new Date(now.getTime()+n*60000));
+  assert.equal(collector.communication.installations.length,4);assert.ok(!collector.communication.installations.some(item=>item.id===body.device_id));
+  for(const patch of [{hostname:'private-host'},{client_version:99},{mode:'bad'},{device_id:'bad'},{pulse_task:'online'},{schedule:{state:'enabled',next_run:'not-a-date'}},{schedule:{state:'disabled',next_run:'2026-11-30T14:00:00Z'}},{schedule:{state:'enabled',next_run:'2035-01-01T00:00:00Z'}}])assert.throws(()=>recordHeartbeat(collector,{...pulse(),...patch},now));
 });

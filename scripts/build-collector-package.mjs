@@ -6,9 +6,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = path.join(root, 'outputs', 'collector-portable', 'Recolector-LicitLens');
 const modules = ['scripts/run-collector.mjs', 'scripts/collector-client.mjs', 'scripts/windows-secret.mjs',
   'scripts/sync-oece-local.mjs', 'scripts/portable.mjs', 'scripts/transfer.mjs',
+  'scripts/heartbeat.mjs','scripts/collector-observed.mjs','scripts/install-heartbeat.mjs',
+  'scripts/read-collector-schedule.ps1','scripts/install-heartbeat-task.ps1','scripts/run-heartbeat-task.ps1',
+  'server/collectorCommunication.js',
   'server/oece.js', 'server/scorer.js', 'server/oeceCore.js', 'server/oeceHttp.js', 'server/oeceDetails.js', 'server/oeceSource.js', 'server/collectorProtocol.js', 'shared/procurement.js'];
 const launchers = ['Preparar transferencia.cmd', 'Activar en este equipo.cmd',
-  'Actualizar ahora.cmd', 'Comprobar OECE.cmd', 'Diagnosticar Windows.cmd', 'LEEME.txt'];
+  'Actualizar ahora.cmd', 'Comprobar OECE.cmd', 'Diagnosticar Windows.cmd', 'Instalar pulso.cmd', 'Retirar pulso.cmd', 'LEEME.txt'];
 // Never scan or copy private state; refuse an existing destination instead of overwriting it.
 await fs.mkdir(path.dirname(bundle), {recursive:true});
 await fs.mkdir(bundle);

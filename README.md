@@ -109,7 +109,7 @@ El recolector lee la **configuración central del panel Admin**: Servicios, Bien
 
 El panel distingue recorrido parcial y finalizado. OECE no informa el número exacto de pendientes: se indica si existe continuación, sin inventar un total. Los estados de los ítems y los plazos de consultas y ofertas se muestran por separado. Consulta [configuración, límites y actualización de equipos](docs/collector.md).
 
-La tarea Windows de la instalación principal ejecuta a las 09:00 y 15:00, hora Perú/Bogotá. Necesita equipo encendido, conexión y sesión Windows iniciada. **Actualizar historial** en la web solo consulta resultados: no inicia una tarea Windows. La instalación portátil es manual y no agrega una tarea programada.
+La tarea Windows de la instalación principal ejecuta a las 09:00 y 15:00, hora Perú/Bogotá. Necesita equipo encendido, conexión y sesión Windows iniciada. **Actualizar historial** en la web solo consulta resultados: no inicia una tarea Windows. La extracción portátil es manual. La fase 3 permite instalar una tarea separada que envía un pulso cada cinco minutos, sin consultar OECE ni cambiar los horarios de extracción; [instalación e interpretación del estado](docs/collector.md#comunicación-del-recolector-fase-3).
 
 ### Preparar un recolector portátil
 
@@ -129,7 +129,9 @@ La activación correcta elimina la transferencia de esa carpeta: no hace falta a
 
 Para actualizar un equipo ya activado, extrae el paquete nuevo en una carpeta nueva y ejecuta `Actualizar ahora.cmd` con el mismo usuario Windows. Conserva la credencial existente; no repitas la transferencia ni la activación. El backend conserva compatibilidad con el recolector anterior, pero ese cliente no aplica la configuración central ni avanza el cursor.
 
-Ambos equipos comparten la autorización de carga actual: revocarla afecta a ambos y el historial no distingue las dos máquinas. Esa credencial no permite entrar en el panel administrativo. Para autorizar o revocar equipos individualmente hace falta ampliar el backend. No incluyas credenciales, transferencias ni estados privados en un ZIP público o en Git.
+Para habilitar el pulso en un equipo de presentación ya activado, ejecuta **Instalar pulso.cmd** desde la carpeta nueva y con el mismo usuario Windows. No repitas la activación. Si cambias la carpeta del paquete, vuelve a ejecutar ese instalador para actualizar la ruta. **Retirar pulso.cmd** elimina únicamente esa tarea de comunicación.
+
+Ambos equipos comparten la autorización de carga actual: revocarla afecta a ambos. La fase 3 distingue las instalaciones actualizadas mediante un identificador aleatorio, asociado también a sus ejecuciones; no identifica físicamente una máquina ni permite revocarla por separado. Esa credencial no permite entrar en el panel administrativo. No incluyas credenciales, transferencias ni estados privados en un ZIP público o en Git.
 
 ## Mapa del código
 
@@ -185,7 +187,7 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 - Los montos, estados y plazos desconocidos deben mantenerse como desconocidos. La fuente no garantiza cobertura de todas las contrataciones menores y un monto bajo no confirma por sí solo esa modalidad.
 - La fase 2 clasifica TI, No TI y Por revisar con evidencia; muestra Afinidad TI de 0 a 100 por reglas. La referencia UIT se configura por año y el monto bajo no confirma modalidad menor. [Criterios, cifras y límites](docs/classification-metrics.md).
 - Paginación y configuración central del recolector: fase 1 implementada; [funcionamiento y límites](docs/collector.md).
-- Cifras y clasificación: fase 2 implementada; interfaz y pulso del recolector: fase 3 pendiente.
+- Interfaz y pulso del recolector: fase 3 implementada. Objeto contractual y especialidad se combinan; las líneas SOAPERU son opcionales en filtros avanzados. El panel muestra comunicación recibida por instalación, ejecución, configuración aplicada y próximo horario informado por Windows. Sin pulso reciente no se puede concluir que el equipo esté apagado.
 - Envío real de alertas por correo: fase 4, pendiente. La respuesta de prueba actual es simulada.
 - Google y Supabase Auth: proveedor habilitado, OAuth publicado para usuarios externos y administrador vinculado. Se mantiene el modo de transición; véase [autenticación](docs/auth-migration.md).
 

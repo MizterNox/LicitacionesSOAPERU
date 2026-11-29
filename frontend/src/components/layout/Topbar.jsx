@@ -67,17 +67,17 @@ export default function Topbar() {
             type="button"
             onClick={() => navigate('/admin')}
             className="mt-px hidden items-center gap-1.5 text-[11px] text-slate-500 hover:text-brand-600 transition-colors sm:flex text-left"
-            title="Ver sincronización y auditoría SEACE en Panel Admin"
+            title="Ver última consulta recibida y auditoría. No indica conexión actual del equipo."
           >
             <span className="relative flex h-1.5 w-1.5">
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-slate-400"></span>
             </span>
             <span>{syncLabel}</span>
           </button>
         ) : (
           <p className="mt-px hidden items-center gap-1.5 text-[11px] text-slate-500 sm:flex">
             <span className="relative flex h-1.5 w-1.5">
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-slate-400"></span>
             </span>
             <span>{syncLabel}</span>
           </p>

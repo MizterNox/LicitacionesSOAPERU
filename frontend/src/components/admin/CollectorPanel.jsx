@@ -1,5 +1,6 @@
-import {useCallback,useEffect,useState} from 'react'
+import {useCallback,useEffect,useState,useRef} from 'react'
 import {adminApi} from '../../lib/api.js'
+import CollectorCommunication from './CollectorCommunication.jsx'
 
 const OBJECTS=['Servicios','Bienes','Obras']
 export default function CollectorPanel() {
@@ -8,15 +9,25 @@ export default function CollectorPanel() {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState(null)
-  const load=useCallback(async()=>{
-    setLoading(true)
+  const [statusError,setStatusError]=useState(null)
+  const sequence=useRef(0)
+  const load=useCallback(async({quiet=false,preserveDraft=false}={})=>{
+    const request=++sequence.current
+    if(!quiet)setLoading(true)
     try {
       const result=await adminApi.getCollectorStatus()
-      setData(result);setDraft({...result.config,objects:[...result.config.objects]})
-    }catch(error){setMessage({error:true,text:error.message})}
-    finally{setLoading(false)}
+      if(request!==sequence.current)return
+      setStatusError(null);setData(result);setDraft(previous=>preserveDraft&&previous?previous:{...result.config,objects:[...result.config.objects]})
+    }catch(error){if(request===sequence.current)setStatusError(error.message)}
+    finally{if(request===sequence.current)setLoading(false)}
   },[])
-  useEffect(()=>{load()},[load])
+  useEffect(()=>{
+    load()
+    const refresh=()=>{if(document.visibilityState==='visible')load({quiet:true,preserveDraft:true})}
+    const timer=setInterval(refresh,60000)
+    document.addEventListener('visibilitychange',refresh)
+    return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);sequence.current++}
+  },[load])
   const save=async event=>{
     event.preventDefault();setSaving(true);setMessage(null)
     try {
@@ -34,9 +45,11 @@ export default function CollectorPanel() {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-sm font-bold text-slate-900">Configuración central del recolector Windows</h2>
         <p className="mt-1 text-xs text-slate-600">Se lee antes de extraer. El avance se guarda en el backend después de cada página confirmada.</p></div>
-      <button type="button" onClick={load} disabled={loading||saving} className="btn-secondary text-xs">Actualizar estado del recorrido</button>
+      <button type="button" onClick={()=>load({preserveDraft:true})} disabled={loading||saving} className="btn-secondary text-xs">Actualizar estado del recorrido</button>
     </div>
     {message&&<p role="status" className={`rounded-lg p-3 text-xs ${message.error?'bg-red-50 text-red-800':'bg-emerald-50 text-emerald-800'}`}>{message.text}</p>}
+    {statusError&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No se pudo actualizar el estado: {statusError}. La información anterior puede haber cambiado.</p>}
+    {data&&<CollectorCommunication communication={data.communication}/>}
     {!draft?<p className="text-xs text-slate-500">{loading?'Leyendo configuración…':'No se pudo cargar la configuración.'}</p>:<>
       <form onSubmit={save} className="space-y-4">
         <fieldset disabled={saving||loading} className="space-y-2"><legend className="field-label mb-2">Objetos contractuales a extraer</legend>

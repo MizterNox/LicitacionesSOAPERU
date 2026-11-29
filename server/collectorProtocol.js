@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {ImportError, importOptions} from './oece.js';
 import {officialPageUrl} from './oeceSource.js';
+import {communicationView,executionCommunication} from './collectorCommunication.js';
 
 export const COLLECTOR_VERSION = 2;
 export const OBJECTS = ['Servicios','Bienes','Obras'];
@@ -54,9 +55,9 @@ export function jobFor(collector) {
     ...pageOptions(p),stream_index:p.stream_index,cursor:p.cursor,max_records:collector.config.max_records,
     max_pages:collector.config.max_records/20,detail_limit:MAX_DETAILS};
 }
-export function collectorView(collector=defaultCollector()) {
+export function collectorView(collector=defaultCollector(),now=new Date()) {
   const progress=collector.progress;
-  return {...collector,protocol_version:2,pending_count:progress?.complete?0:null,
+  return {...collector,communication:communicationView(collector,now),protocol_version:2,pending_count:progress?.complete?0:null,
     continuation_available:Boolean(progress?.cursor),has_more:progress? !progress.complete:null,
     streams_pending:progress&&!progress.complete?progress.streams.length-progress.stream_index:0};
 }
@@ -68,6 +69,7 @@ export function finishRun(state,collector,status,errorCode,now=new Date()) {
     entry.estado=status;entry.finalizado_en=now.toISOString();entry.duracion_segundos=(now-new Date(entry.iniciado_en))/1000;
     entry.error=errorCode||null;entry.extraccion_parcial=!collector.progress?.complete;
     entry.pendientes=collector.progress?.complete?0:null;
+    executionCommunication(collector,entry,now);
     collector.last_run={...entry};
     state.ultimoEstadoEtl={status:status==='COMPLETED'?'completed':status==='PARTIAL'?'partial':'failed',
       ultima_ejecucion:entry.finalizado_en,resultado:entry.resultado||null,error:entry.error};

@@ -1,3 +1,4 @@
+import {toApiFilters} from '../../lib/query.js'
 import { useState } from 'react'
 import { alertsApi } from '../../lib/api.js'
 import { useAuth } from '../../store/AuthContext.jsx'
@@ -36,28 +37,7 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
     const finalName = (nombre || defaultNombre()).trim()
 
     // Preparar objeto de filtros serializables
-    const payloadFilters = {}
-    if (currentFilters.estado === 'Vigente') payloadFilters.vigentes = true
-    else if (currentFilters.estado === 'Finalizado') payloadFilters.vigentes = false
-
-    if (currentFilters.tipoObjeto && currentFilters.tipoObjeto !== 'todos') {
-      payloadFilters.tipo = currentFilters.tipoObjeto
-    }
-    if (currentFilters.rubro && currentFilters.rubro !== 'todos') {
-      payloadFilters.rubro = currentFilters.rubro
-    }
-    if (currentFilters.region && currentFilters.region !== 'todas') {
-      payloadFilters.region = currentFilters.region
-    }
-    if (currentFilters.valorMin) {
-      payloadFilters.monto_min = Number(currentFilters.valorMin)
-    }
-    if (currentFilters.valorMax) {
-      payloadFilters.monto_max = Number(currentFilters.valorMax)
-    }
-    if (query && query.trim()) {
-      payloadFilters.q = query.trim()
-    }
+    const {sort: _sort,...payloadFilters}=toApiFilters({filters:currentFilters,query})
 
     try {
       const res = await alertsApi.createSavedFilter({

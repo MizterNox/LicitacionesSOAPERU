@@ -8,10 +8,11 @@ const MAX_RUN_MS=120000;
 function failure(message,code='LOCAL_ERROR') {const error=Error(message);error.collector_code=code;return error;}
 
 export async function runIncrementalCollector({fetchPage=fetchOecePage,fetchDetail=fetchOeceDetail,
-  fetchImpl=fetch,sourceFetch=fetch,getToken,elapsedClock=()=>Date.now(),runId=crypto.randomUUID()}={}) {
+  fetchImpl=fetch,sourceFetch=fetch,getToken,elapsedClock=()=>Date.now(),runId=crypto.randomUUID(),deviceId,deviceMode='scheduled'}={}) {
   const token=await getToken();
   if(!/^lc_[A-Za-z0-9_-]{43}$/.test(token)) throw Error('La credencial del recolector no es válida.');
   if(!isUuid(runId)) throw Error('Identificador de ejecución inválido.');
+  if(deviceId!==undefined&&(!isUuid(deviceId)||!['scheduled','portable'].includes(deviceMode)))throw Error('Instalación de recolector inválida.');
   let health;
   try {health=await fetchImpl(APP_API+'/api/v1/health',{redirect:'error',signal:AbortSignal.timeout(90000)});}
   catch {throw Error('No se pudo despertar el backend de Render.');}
@@ -26,7 +27,7 @@ export async function runIncrementalCollector({fetchPage=fetchOecePage,fetchDeta
     if(!response.ok) throw failure('El backend rechazó la operación (HTTP '+response.status+'). '+String(data.detail||'Revisa la configuración.'));
     return data;
   }
-  const plan=await post('/api/v1/etl/collector/plan',{protocol_version:2,run_id:runId});
+  const plan=await post('/api/v1/etl/collector/plan',{protocol_version:2,run_id:runId,...(deviceId?{device_id:deviceId,device_mode:deviceMode}:{})});
   let job=plan.job;
   if(plan.status!=='ready'||job?.protocol_version!==2||job.run_id!==runId||![1,2,3,4,5].includes(job.max_pages)) throw Error('El backend no confirmó un plan de extracción compatible.');
   const started=elapsedClock();let detailsUsed=0,pages=0,last;

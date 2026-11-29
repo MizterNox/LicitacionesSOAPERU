@@ -1,3 +1,4 @@
+import {advancedFilterCount} from '../../lib/query.js'
 import {uitInfo} from '../../../../shared/procurement.js'
 // Filtros colapsables — conectados reactivamente con PostgreSQL y la API Express.
 // Cada control es "controlado": value ← state, onChange → dispatch(SET_FILTER).
@@ -59,135 +60,34 @@ export default function FilterBar() {
     return Array.from(s).sort()
   }, [convocatorias])
 
-  const advancedActive =
-    (f.tipo !== 'Todos' ? 1 : 0) +
-    (f.entidad !== 'todas' ? 1 : 0) +
-    (f.region !== 'todas' ? 1 : 0) +
-    (f.estado !== 'Vigente' ? 1 : 0) +
-    (f.rubro && f.rubro !== 'todos' ? 1 : 0) +
-    (f.valorMin !== '' ? 1 : 0) +
-    (f.valorMax !== '' ? 1 : 0) +
-    (f.plazo !== 'todas' ? 1 : 0) +
-    (f.fecha !== 'todos' ? 1 : 0)
+  const advancedActive=advancedFilterCount(f)
 
   return (
     <section className="card overflow-hidden" aria-label="Filtros de búsqueda">
-      {/* Barra de Acceso Rápido y Objeto Contractual único */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'TOGGLE_SOLO_MENORES' })}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all shadow-xs border ${
-              f.soloMenores
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-emerald-500/20'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-            }`}
-            title={`Solo modalidad menor confirmada. Referencia ${uitInfo().year}: 8 UIT ${uitInfo().limit==null?'sin configurar':'S/ '+uitInfo().limit.toLocaleString('es-PE')}. Un monto bajo no confirma la modalidad.`}
-          >
-            <Icon name="zap" className={`h-3.5 w-3.5 ${f.soloMenores ? 'text-white' : 'text-emerald-600'}`} />
-            <span>Menores confirmados</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => set('soloRelevantesTI', !f.soloRelevantesTI)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all shadow-xs border ${
-              f.soloRelevantesTI
-                ? 'border-indigo-600 bg-indigo-600 text-white shadow-indigo-500/20'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
-            }`}
-            title="Mostrar procesos con evidencia tecnológica: clasificación TI; cualquier objeto contractual"
-          >
-            <Icon name="sparkles" className={`h-3.5 w-3.5 ${f.soloRelevantesTI ? 'text-white' : 'text-indigo-600'}`} />
-            <span>Solo Relevantes TI</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => set('plazo', f.plazo === '48h' ? 'todas' : '48h')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all shadow-xs border ${
-              f.plazo === '48h'
-                ? 'border-red-600 bg-red-600 text-white'
-                : 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100'
-            }`}
-            title="Convocatorias que cierran en menos de 48 horas"
-          >
-            <Icon name="clock" className={`h-3.5 w-3.5 ${f.plazo === '48h' ? 'text-white' : 'text-red-600'}`} />
-            <span>Cierran ≤ 48h</span>
-          </button>
-
-          <div className="h-4 w-px bg-slate-200 mx-1 hidden sm:block" />
-
-          {/* Control único de Objeto Contractual sincronizado con Configuración */}
-          <div className="inline-flex items-center gap-1">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
-              {enabledTipos.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => set('tipoObjeto', cat)}
-                  className={`rounded px-2 py-0.5 transition-colors ${
-                    f.tipoObjeto === cat
-                      ? 'bg-white text-brand-700 font-bold shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {cat === 'todos' ? 'Todos' : cat}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/config')}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-brand-600"
-              title="Configurar categorías habilitadas (Servicios, Bienes, Obras)"
-              aria-label="Configurar categorías habilitadas"
-            >
-              <Icon name="settings" className="h-3.5 w-3.5" />
-            </button>
-          </div>
+      <div className="flex flex-wrap items-end gap-5 border-b border-slate-100 bg-white p-4">
+        <div role="group" aria-labelledby="object-filter-label" className="space-y-2">
+          <p id="object-filter-label" className="field-label">Objeto contractual</p>
+          <div className="flex flex-wrap gap-1">{enabledTipos.map(cat=><button key={cat} type="button" aria-pressed={f.tipoObjeto===cat} onClick={()=>set('tipoObjeto',cat)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${f.tipoObjeto===cat?'border-brand-600 bg-brand-600 text-white':'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}>{cat==='todos'?'Todos':cat}</button>)}</div>
         </div>
-
-        <div className="flex items-center gap-2">
-          {f.soloMenores && (
-            <span className="inline-flex items-center text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-medium">
-              Referencia {uitInfo().year}: {uitInfo().limit==null?'UIT sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')} PEN (8 UIT)`}
-            </span>
-          )}
-        </div>
+        <label htmlFor="f-especialidad" className="min-w-[180px] space-y-2"><span className="field-label">Especialidad</span>
+          <select id="f-especialidad" className="field h-9 text-xs" value={f.especialidad||(f.soloRelevantesTI?'TI':'todos')} onChange={event=>set('especialidad',event.target.value)}>
+            <option value="todos">Todas las especialidades</option><option value="TI">TI</option><option value="NO_TI">No TI</option><option value="POR_REVISAR">Por revisar</option>
+          </select>
+        </label>
+        <button type="button" onClick={()=>navigate('/config')} className="icon-btn" title="Configurar categorías habilitadas" aria-label="Configurar categorías habilitadas"><Icon name="settings" className="h-4 w-4"/></button>
+        <p className="w-full text-[11px] text-slate-500">Servicios, Bienes y Obras describen el objeto. TI, No TI y Por revisar describen su contenido tecnológico; ambos filtros se combinan.</p>
       </div>
-
-      {/* Barra de Chips Rápidos de Líneas de Negocio SOAPERU S.R.L. */}
-      <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2 overflow-x-auto scroll-thin">
-        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0 flex items-center gap-1">
-          <Icon name="sparkles" className="h-3 w-3 text-brand-500" /> Líneas SOAPERU:
-        </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {SOAPERU_CHIPS.map((chip) => {
-            const isSelected = (f.primaryTag || 'todas') === chip.id
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => set('primaryTag', chip.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                  isSelected
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                }`}
-              >
-                {chip.label}
-              </button>
-            )
-          })}
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
+        <button type="button" aria-pressed={f.soloMenores} onClick={()=>dispatch({type:'TOGGLE_SOLO_MENORES'})} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${f.soloMenores?'border-emerald-600 bg-emerald-600 text-white':'border-slate-200 bg-white text-slate-700'}`} title="Solo modalidad menor indicada por la fuente; el monto bajo no la confirma">Menores confirmados</button>
+        <button type="button" aria-pressed={f.plazo==='48h'} onClick={()=>set('plazo',f.plazo==='48h'?'todas':'48h')} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${f.plazo==='48h'?'border-amber-600 bg-amber-600 text-white':'border-slate-200 bg-white text-slate-700'}`}>Cierran ≤ 48 h</button>
+        {f.soloMenores&&<span className="text-[11px] text-slate-500">Referencia {uitInfo().year}: 8 UIT {uitInfo().limit==null?'sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')}`}</span>}
       </div>
 
       <div className="flex items-center gap-3 px-4 py-2.5">
         <button
           type="button"
           onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
+          aria-expanded={state.filtersOpen}
           className="flex items-center gap-2 text-[13px] font-bold text-slate-700 hover:text-slate-900 transition-colors"
         >
           <Icon name="sliders" className="h-4 w-4 text-brand-600" /> Filtros Avanzados
@@ -211,7 +111,7 @@ export default function FilterBar() {
               }
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors shadow-xs"
-            title="Guardar esta búsqueda y recibir alertas por correo"
+            title="Guardar los criterios de esta búsqueda"
             id="btn-guardar-busqueda"
           >
             <Icon name="bell" className="h-3.5 w-3.5 text-amber-600" />
@@ -236,7 +136,11 @@ export default function FilterBar() {
       {state.filtersOpen && (
         <div className="border-t border-slate-100 bg-slate-50/70 p-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {/* Rubro (Clasificación por IA) */}
+            <div>
+              <label htmlFor="f-linea" className="field-label">Línea SOAPERU (opcional)</label>
+              <select id="f-linea" className="field h-9 text-xs" value={f.primaryTag||'todas'} onChange={event=>set('primaryTag',event.target.value)}>{SOAPERU_CHIPS.map(chip=><option key={chip.id} value={chip.id}>{chip.label}</option>)}</select>
+            </div>
+            {/* Rubro */}
             <div>
               <label htmlFor="f-rubro" className="field-label flex items-center gap-1.5">
                 <Icon name="tag" className="h-3 w-3 text-brand-600" /> Rubro
