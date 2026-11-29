@@ -43,8 +43,8 @@ function DonutTooltip({ active, payload, metric }) {
           <span className="font-bold text-slate-900 tabular-nums">{item.count} ({item.porcentaje}%)</span>
         </p>
         <p className="flex justify-between gap-4">
-          <span>Presupuesto:</span>
-          <span className="font-bold text-slate-900 tabular-nums">{fmtPEN(item.monto)}</span>
+          <span>Suma conocida:</span>
+          <span className="font-bold text-slate-900 tabular-nums">{item.monto==null?'N/D':fmtPEN(item.monto,2)}</span>
         </p>
       </div>
     </div>
@@ -74,7 +74,7 @@ export function RubroDonutChart({ data }) {
               <Icon name="tag" className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Distribución por Rubro IA</h3>
+              <h3 className="text-sm font-bold text-slate-900">Distribución por Rubro</h3>
               <p className="text-[11px] text-slate-500">Clasificación automática de oportunidades</p>
             </div>
           </div>
@@ -124,10 +124,10 @@ export function RubroDonutChart({ data }) {
           {/* Centro de la dona */}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {metric === 'count' ? 'Total Procesos' : 'Monto Total'}
+              {metric === 'count' ? 'Total Procesos' : 'Monto conocido'}
             </span>
             <span className="text-sm font-black text-slate-900 tabular-nums">
-              {metric === 'count' ? totalSum : fmtPEN(totalSum)}
+              {metric === 'count' ? totalSum : ((data||[]).some(item=>item.montos_conocidos>0)?fmtPEN(totalSum,2):'N/D')}
             </span>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function RubroDonutChart({ data }) {
             </div>
             <div className="flex items-center gap-2 flex-shrink-0 tabular-nums">
               <span className="font-bold text-slate-800">
-                {metric === 'count' ? item.count : fmtPEN(item.monto)}
+                {metric === 'count' ? item.count : (item.monto==null?'N/D':fmtPEN(item.monto,2))}
               </span>
               <span className="text-[10px] text-slate-400 font-semibold w-9 text-right">
                 {item.porcentaje}%

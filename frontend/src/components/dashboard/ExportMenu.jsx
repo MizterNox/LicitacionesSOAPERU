@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useApp } from '../../store/AppState.jsx'
+import {toApiFilters} from '../../lib/query.js'
 import { downloadExport } from '../../lib/api.js'
 import { Icon } from '../ui/Icon.jsx'
 
@@ -33,45 +34,7 @@ export function ExportMenu() {
   }, [isOpen])
 
   // Construir mapa de filtros activos
-  const buildCurrentFilters = () => {
-    const f = state.filters || {}
-    const params = {}
-
-    if (f.estado === 'Vigente') {
-      params.vigentes = true
-    } else if (f.estado === 'Finalizado') {
-      params.vigentes = false
-    }
-
-    if (f.tipoObjeto && f.tipoObjeto !== 'todos') {
-      params.tipo = f.tipoObjeto
-    }
-
-    if (f.rubro && f.rubro !== 'todos') {
-      params.rubro = f.rubro
-    }
-
-    if (f.fecha && f.fecha !== 'todos') {
-      params.fecha = f.fecha
-    }
-
-    if (state.query && state.query.trim()) {
-      params.q = state.query.trim()
-    }
-
-    if (f.valorMin) {
-      params.monto_min = f.valorMin
-    }
-    if (f.valorMax) {
-      params.monto_max = f.valorMax
-    }
-
-    if (state.sort) {
-      params.sort = state.sort === 'match' ? 'relevance' : state.sort
-    }
-
-    return params
-  }
+  const buildCurrentFilters=()=>toApiFilters(state)
 
   const handleExport = async (format) => {
     setIsExporting(true)

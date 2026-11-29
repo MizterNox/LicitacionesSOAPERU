@@ -2,31 +2,23 @@
 
 import { useApp } from '../../store/AppState.jsx'
 import { Icon } from '../ui/Icon.jsx'
-import { daysUntil } from '../../utils/format.js'
+import {fmtPEN} from '../../utils/format.js'
 
 export default function KpiRow() {
   const { state, dispatch } = useApp()
-  const convocatorias = state.convocatorias || []
   const f = state.filters
 
-  const VIGENTES = convocatorias.filter((c) => c.estado === 'Vigente')
-  const SUGERIDAS = VIGENTES.filter((c) => (c.relevance_score ?? c.match_score ?? 0) >= 40).length
-  const ALTA_RELEVANCIA = VIGENTES.filter((c) => (c.relevance_score ?? 0) >= 75).length
-  const CIERRES_48H = VIGENTES.filter((c) => {
-    const dl = c.fecha_limite ? daysUntil(c.fecha_limite) : null
-    return dl != null && dl >= 0 && dl <= 2
-  }).length
-
-  const MONTO = VIGENTES.reduce((acc, c) => acc + (c.valor_estimado ?? 0), 0)
-  const MOUNT = MONTO >= 1e6
-    ? `S/ ${(MONTO / 1e6).toFixed(1).replace('.', ',')}M`
-    : `S/ ${(MONTO / 1e3).toFixed(1).replace('.', ',')}K`
+  const summary=state.metrics
+  const SUGERIDAS=summary?.clasificacion_ti?.TI??0
+  const ALTA_RELEVANCIA=summary?.soaperu?.alta_relevancia??0
+  const CIERRES_48H=summary?.cierres_48h??0
+  const MOUNT=summary?.monto_total==null?'N/D':fmtPEN(summary.monto_total,2)
 
   const KPIS = [
     {
-      label: 'Convocatorias activas',
-      value: String(VIGENTES.length),
-      delta: `${convocatorias.length} en vista actual`,
+      label: 'Procesos en alcance',
+      value: String(summary?.total_convocatorias??0),
+      delta: `${summary?.vigentes??0} vigentes confirmados`,
       deltaCls: 'text-emerald-600',
       deltaIcon: 'trending-up',
       icon: 'inbox',
@@ -34,7 +26,7 @@ export default function KpiRow() {
       dark: false,
     },
     {
-      label: 'Oportunidades SOAPERU TI',
+      label: 'Procesos identificados como TI',
       value: String(SUGERIDAS),
       delta: f.soloRelevantesTI
         ? 'Filtro TI activo · clic para ver todas'
@@ -47,14 +39,14 @@ export default function KpiRow() {
       active: f.soloRelevantesTI,
       activeRing: 'ring-2 ring-brand-400',
       onClick: () => dispatch({ type: 'SET_FILTER', key: 'soloRelevantesTI', value: !f.soloRelevantesTI }),
-      title: 'Filtrar solo oportunidades relevantes de Servicios TI',
+      title: 'Filtrar procesos con evidencia tecnológica, de cualquier objeto contractual',
     },
     {
       label: 'Próximos cierres (48 h)',
       value: String(CIERRES_48H),
       delta: f.plazo === '48h'
         ? 'Filtro 48h activo · clic para quitar'
-        : 'clic para filtrar urgentes',
+        : 'en todo el alcance · clic para filtrar',
       deltaCls: 'text-amber-600',
       deltaIcon: 'alert-triangle',
       icon: 'hourglass',
@@ -66,9 +58,9 @@ export default function KpiRow() {
       title: 'Filtrar convocatorias que cierran en menos de 48 horas',
     },
     {
-      label: 'Monto total en juego (S/)',
+      label: 'Suma de montos conocidos',
       value: MOUNT,
-      delta: f.soloMenores ? 'contrataciones ≤ 8 UIT' : 'procesos vigentes',
+      delta: `${summary?.montos_conocidos??0} de ${summary?.total_convocatorias??0} con monto PEN`,
       deltaCls: 'text-emerald-600',
       deltaIcon: 'trending-up',
       icon: 'banknote',
@@ -97,7 +89,7 @@ export default function KpiRow() {
               </span>
             </div>
             <p className={`mt-2.5 text-[26px] font-extrabold leading-none tracking-tight tabular-nums ${k.dark ? 'text-white' : 'text-slate-900'}`}>
-              {k.value}
+              {state.isLoading?'…':k.value}
             </p>
             <p className={`mt-2.5 flex items-center gap-1 text-[11px] font-semibold ${k.deltaCls}`}>
               <Icon name={k.deltaIcon} className="h-3.5 w-3.5" />

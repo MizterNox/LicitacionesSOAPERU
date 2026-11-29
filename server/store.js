@@ -5,8 +5,9 @@
 
 import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
-import { RUBROS_VALIDOS, cleanTextForMatching, scoreTender } from './scorer.js';
+import { RUBROS_VALIDOS, cleanTextForMatching, assessTender } from './scorer.js';
 import { createSeedTenders } from './seed.js';
+import {amountSummary,knownPenAmount,confirmedActive,deadlineTime} from '../shared/metrics.js';
 
 const MESES_ES = {
   1: 'Ene', 2: 'Feb', 3: 'Mar', 4: 'Abr', 5: 'May', 6: 'Jun',
@@ -45,7 +46,7 @@ export function createRateLimiter(maxAttempts, windowMs) {
   };
 }
 
-export function filterAndSortTenders(allTenders, params = {}) {
+export function filterAndSortTenders(allTenders, params = {}, {paginate=true,now=new Date()} = {}) {
   const qRaw = String(params.q || params.search || '').trim();
   const qNorm = cleanTextForMatching(qRaw);
   const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
@@ -66,9 +67,9 @@ export function filterAndSortTenders(allTenders, params = {}) {
 
     // 2. Vigentes
     if (params.vigentes === true || params.vigentes === 'true') {
-      if (!String(t.estado || '').toLowerCase().includes('vigente')) return false;
+      if (!confirmedActive(t,now)) return false;
     } else if (params.vigentes === false || params.vigentes === 'false') {
-      if (String(t.estado || '').toLowerCase().includes('vigente')) return false;
+      if (confirmedActive(t,now)) return false;
     }
 
     if (params.estado && !['todos','all'].includes(String(params.estado).toLowerCase()) && t.estado !== params.estado) return false;
@@ -114,6 +115,8 @@ export function filterAndSortTenders(allTenders, params = {}) {
       if (!t.is_minor_contract && !t.es_menor_cuantia) return false;
     }
 
+    if(params.classification_ti && t.classification_ti!==params.classification_ti)return false;
+
     // 9. Línea SOAPERU
     const primaryTag = String(params.primary_tag || '').trim();
     if (primaryTag && !['todas', 'todos', 'all'].includes(primaryTag.toLowerCase())) {
@@ -131,22 +134,19 @@ export function filterAndSortTenders(allTenders, params = {}) {
     // 11. Montos
     if (params.monto_min !== undefined && params.monto_min !== null && params.monto_min !== '') {
       const minVal = Number(params.monto_min);
-      if (!Number.isNaN(minVal) && (t.valor_estimado ?? 0) < minVal) return false;
+      if (!Number.isNaN(minVal) && (knownPenAmount(t)===null || knownPenAmount(t) < minVal)) return false;
     }
     if (params.monto_max !== undefined && params.monto_max !== null && params.monto_max !== '') {
       const maxVal = Number(params.monto_max);
-      if (!Number.isNaN(maxVal) && (t.valor_estimado ?? 0) > maxVal) return false;
+      if (!Number.isNaN(maxVal) && (knownPenAmount(t)===null || knownPenAmount(t) > maxVal)) return false;
     }
 
     // 12. Plazo restante (48h, 7d, 30d)
     const plazo = String(params.plazo || '').trim().toLowerCase();
     if (plazo && !['todas', 'todos', 'all'].includes(plazo)) {
       if (!t.fecha_limite) return false;
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
-      const lim = new Date(`${t.fecha_limite}T00:00:00`);
-      const diffDays = (lim.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-      if (diffDays < 0) return false;
+      const diffDays=(deadlineTime(t.fecha_limite)-now.getTime())/86400000;
+      if (!confirmedActive(t,now)||!Number.isFinite(diffDays)||diffDays<0)return false;
       if (plazo === '48h' && diffDays > 2) return false;
       if (plazo === '7d' && diffDays > 7) return false;
       if (plazo === '30d' && diffDays > 30) return false;
@@ -155,7 +155,7 @@ export function filterAndSortTenders(allTenders, params = {}) {
     // 13. Fecha publicación
     const fecha = String(params.fecha || '').trim().toLowerCase();
     if (fecha && !['todos', 'all'].includes(fecha)) {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = now.toLocaleDateString('en-CA',{timeZone:'America/Lima'});
       const target = fecha === 'hoy' ? todayStr : fecha;
       if (t.fecha_publicacion !== target) return false;
     }
@@ -181,7 +181,7 @@ export function filterAndSortTenders(allTenders, params = {}) {
       return String(b.fecha_publicacion || '').localeCompare(String(a.fecha_publicacion || ''));
     }
     if (sortMode === 'match') {
-      return (b.relevance_score || 0) - (a.relevance_score || 0) || (b.rubro_confianza || 0) - (a.rubro_confianza || 0);
+      return (b.relevance_score || 0) - (a.relevance_score || 0) || String(b.fecha_publicacion||'').localeCompare(String(a.fecha_publicacion||''));
     }
     // relevance (default)
     return (
@@ -190,18 +190,18 @@ export function filterAndSortTenders(allTenders, params = {}) {
     );
   });
 
+  if(!paginate)return items;
   const offset = Math.max(0, Number(params.offset || 0));
   const limit = Math.max(1, Number(params.limit || 100));
   return items.slice(offset, offset + limit);
 }
 
-export function computeMonthlyMetrics(tenders, meses = 12, groupBy = 'tipo') {
-  const cutoff = new Date();
-  cutoff.setMonth(cutoff.getMonth() - Number(meses || 12));
-  const cutoffYm = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}`;
-
-  const filtered = tenders.filter((t) => t.fecha_publicacion && t.fecha_publicacion.slice(0, 7) >= cutoffYm);
-  const source = filtered.length > 0 ? filtered : tenders;
+export function computeMonthlyMetrics(tenders, meses = 12, groupBy = 'tipo', now=new Date()) {
+  const today=now.toLocaleDateString('en-CA',{timeZone:'America/Lima'});
+  const [year,month]=today.split('-').map(Number);
+  const count=Number.isInteger(Number(meses))?Math.min(60,Math.max(1,Number(meses))):12;
+  const cutoff=new Date(Date.UTC(year,month-count,1)).toISOString().slice(0,10);
+  const source=tenders.filter(t=>t.fecha_publicacion&&t.fecha_publicacion>=cutoff&&t.fecha_publicacion<=today);
 
   const mesesMap = new Map();
   const gruposSet = new Set();
@@ -210,7 +210,8 @@ export function computeMonthlyMetrics(tenders, meses = 12, groupBy = 'tipo') {
     if (!t.fecha_publicacion) continue;
     const mes = t.fecha_publicacion.slice(0, 7);
     const grupo = groupBy === 'rubro' ? t.rubro || 'Otros' : t.tipo_objeto || 'Servicios';
-    const monto = Number(t.valor_estimado || 0);
+    const known=knownPenAmount(t);
+    const monto=known??0;
     gruposSet.add(grupo);
 
     if (!mesesMap.has(mes)) {
@@ -219,19 +220,22 @@ export function computeMonthlyMetrics(tenders, meses = 12, groupBy = 'tipo') {
         mes_label: formatMesLabel(mes),
         total: 0,
         monto: 0,
+        montos_conocidos: 0,
         desglose: {},
       });
     }
     const entry = mesesMap.get(mes);
     entry.total += 1;
+    if(known!==null)entry.montos_conocidos++;
     entry.monto += monto;
     entry[grupo] = (entry[grupo] || 0) + 1;
     entry[`monto_${grupo}`] = (entry[`monto_${grupo}`] || 0) + monto;
     if (!entry.desglose[grupo]) {
-      entry.desglose[grupo] = { count: 0, monto: 0 };
+      entry.desglose[grupo] = { count: 0, monto: 0, montos_conocidos:0 };
     }
     entry.desglose[grupo].count += 1;
     entry.desglose[grupo].monto += monto;
+    if(known!==null)entry.desglose[grupo].montos_conocidos++;
   }
 
   const grupos = [...gruposSet].sort();
@@ -241,19 +245,25 @@ export function computeMonthlyMetrics(tenders, meses = 12, groupBy = 'tipo') {
       const item = mesesMap.get(mes);
       for (const g of grupos) {
         if (item[g] === undefined) item[g] = 0;
-        if (item[`monto_${g}`] === undefined) item[`monto_${g}`] = 0;
+        const detail=item.desglose[g];
+        item[`monto_${g}`]=detail?.montos_conocidos?Math.round(detail.monto*100)/100:null;
+        if(detail)detail.monto=item[`monto_${g}`];
       }
+      item.monto=item.montos_conocidos?Math.round(item.monto*100)/100:null;
       return item;
     });
 
   return { group_by: groupBy, grupos, data };
 }
 
-export function computeMetricsSummary(tenders) {
+export function computeMetricsSummary(tenders,now=new Date()) {
   const totalConvocatorias = tenders.length;
-  const montoTotal = tenders.reduce((acc, t) => acc + Number(t.valor_estimado || 0), 0);
-  const ticketPromedio = totalConvocatorias > 0 ? montoTotal / totalConvocatorias : 0;
-  const vigentes = tenders.filter((t) => String(t.estado || '').toLowerCase().includes('vigente')).length;
+  const amounts=amountSummary(tenders);
+  const active=tenders.filter(t=>confirmedActive(t,now));
+  const activeAmounts=amountSummary(active);
+  const montoTotal=amounts.sum,ticketPromedio=amounts.average,vigentes=active.length;
+  const classification={TI:0,NO_TI:0,POR_REVISAR:0};
+  for(const t of tenders)classification[t.classification_ti in classification?t.classification_ti:'POR_REVISAR']++;
 
   const tipoMap = new Map();
   const rubroMap = new Map();
@@ -267,7 +277,8 @@ export function computeMetricsSummary(tenders) {
   let menoresCuantia = 0;
 
   for (const t of tenders) {
-    const monto = Number(t.valor_estimado || 0);
+    const known=knownPenAmount(t);
+    const monto=known??0;
     const tipo = t.tipo_objeto || 'Servicios';
     const rubro = t.rubro || 'Otros';
     const entidad = t.entidad || 'Entidad del Estado';
@@ -275,22 +286,25 @@ export function computeMetricsSummary(tenders) {
     const tAgg = tipoMap.get(tipo) || { count: 0, monto: 0 };
     tAgg.count += 1;
     tAgg.monto += monto;
+      tAgg.known=(tAgg.known||0)+(known===null?0:1);
     tipoMap.set(tipo, tAgg);
 
     const rAgg = rubroMap.get(rubro) || { count: 0, monto: 0 };
     rAgg.count += 1;
     rAgg.monto += monto;
+      rAgg.known=(rAgg.known||0)+(known===null?0:1);
     rubroMap.set(rubro, rAgg);
 
     const eAgg = entidadMap.get(entidad) || { count: 0, monto: 0 };
     eAgg.count += 1;
     eAgg.monto += monto;
+      eAgg.known=(eAgg.known||0)+(known===null?0:1);
     entidadMap.set(entidad, eAgg);
 
     const score = Number(t.relevance_score || 0);
     if (score >= 75) altaRelevancia += 1;
     if (score >= 40 && score < 75) mediaRelevancia += 1;
-    if (score >= 40) totalOportunidadesTi += 1;
+    if (t.classification_ti==='TI') totalOportunidadesTi += 1;
     if (t.primary_tag === 'EXCLUIDO') excluidas += 1;
     if (t.is_minor_contract || t.es_menor_cuantia) menoresCuantia += 1;
 
@@ -298,6 +312,7 @@ export function computeMetricsSummary(tenders) {
       const tagAgg = tagMap.get(t.primary_tag) || { count: 0, monto: 0 };
       tagAgg.count += 1;
       tagAgg.monto += monto;
+      tagAgg.known=(tagAgg.known||0)+(known===null?0:1);
       tagMap.set(t.primary_tag, tagAgg);
     }
   }
@@ -306,7 +321,8 @@ export function computeMetricsSummary(tenders) {
     .map(([tipo, v]) => ({
       tipo,
       count: v.count,
-      monto: v.monto,
+      monto: v.known?Math.round(v.monto*100)/100:null,
+      montos_conocidos:v.known||0,
       porcentaje: totalConvocatorias > 0 ? Math.round((v.count / totalConvocatorias) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.count - a.count);
@@ -315,26 +331,31 @@ export function computeMetricsSummary(tenders) {
     .map(([rubro, v]) => ({
       rubro,
       count: v.count,
-      monto: v.monto,
+      monto: v.known?Math.round(v.monto*100)/100:null,
+      montos_conocidos:v.known||0,
       porcentaje: totalConvocatorias > 0 ? Math.round((v.count / totalConvocatorias) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
   const topEntidades = [...entidadMap.entries()]
-    .map(([entidad, v]) => ({ entidad, count: v.count, monto: v.monto }))
+    .map(([entidad, v]) => ({ entidad, count: v.count, monto:v.known?Math.round(v.monto*100)/100:null,montos_conocidos:v.known||0 }))
     .sort((a, b) => b.monto - a.monto)
     .slice(0, 8);
 
   const distribucionTags = [...tagMap.entries()]
-    .map(([tag, v]) => ({ tag, count: v.count, monto: v.monto }))
+    .map(([tag, v]) => ({ tag, count: v.count, monto:v.known?Math.round(v.monto*100)/100:null,montos_conocidos:v.known||0 }))
     .sort((a, b) => b.count - a.count);
 
   return {
     total_convocatorias: totalConvocatorias,
     monto_total: montoTotal,
+    montos_conocidos: amounts.known, montos_desconocidos:amounts.unknown,cobertura_montos:amounts.coverage,
+    monto_vigentes_confirmados:activeAmounts.sum,montos_conocidos_vigentes:activeAmounts.known,
+    clasificacion_ti:classification,
     ticket_promedio: ticketPromedio,
     vigentes,
+    cierres_48h:active.filter(t=>deadlineTime(t.fecha_limite)-now.getTime()<=2*86400000).length,
     distribucion_tipo: distribucionTipo,
     top_rubros: topRubros,
     top_entidades: topEntidades,
@@ -389,9 +410,9 @@ export function computeSearchSuggestions(tenders, q, limit = 8) {
 
 export function generateCsvBuffer(rows) {
   const headers = [
-    'OCID', 'Código SEACE', 'Entidad', 'Región', 'Objeto', 'Rubro IA',
+    'OCID', 'Código SEACE', 'Entidad', 'Región', 'Objeto', 'Rubro',
     'Tipo Objeto', 'Tipo Proceso', 'Estado', 'Monto Estimado (PEN)',
-    'Fecha Publicación', 'Fecha Límite', 'Score SOAPERU', 'Línea SOAPERU', 'Menor Cuantía',
+    'Fecha Publicación', 'Fecha Límite', 'Afinidad TI (0-100)', 'Línea SOAPERU', 'Modalidad menor confirmada', 'Clasificación TI', 'Monto dentro de 8 UIT', 'Año UIT',
   ];
   const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
   const lines = [headers.map(esc).join(';')];
@@ -401,7 +422,7 @@ export function generateCsvBuffer(rows) {
         r.ocid, r.codigo_seace, r.entidad, r.region, r.objeto, r.rubro,
         r.tipo_objeto, r.tipo_proceso, r.estado, r.valor_estimado,
         r.fecha_publicacion, r.fecha_limite, r.relevance_score, r.primary_tag,
-        r.es_menor_cuantia ? 'Sí' : 'No',
+        r.es_menor_cuantia ? 'Sí' : 'No confirmado',r.classification_ti||'POR_REVISAR',r.is_below_8_uit==null?'Desconocido':r.is_below_8_uit?'Sí':'No',r.uit_year,
       ]
         .map(esc)
         .join(';'),
@@ -417,16 +438,19 @@ export function generateXlsxBuffer(rows) {
     Entidad: r.entidad,
     Región: r.region,
     Objeto: r.objeto,
-    'Rubro IA': r.rubro,
+    'Rubro': r.rubro,
     'Tipo Objeto': r.tipo_objeto,
     'Tipo Proceso': r.tipo_proceso,
     Estado: r.estado,
     'Monto Estimado (PEN)': r.valor_estimado,
     'Fecha Publicación': r.fecha_publicacion,
     'Fecha Límite': r.fecha_limite,
-    'Score SOAPERU': r.relevance_score,
+    'Afinidad TI (0-100)': r.relevance_score,
     'Línea SOAPERU': r.primary_tag,
-    'Menor Cuantía': r.es_menor_cuantia ? 'Sí' : 'No',
+    'Modalidad menor confirmada':r.es_menor_cuantia?'Sí':'No confirmado',
+    'Clasificación TI':r.classification_ti||'POR_REVISAR',
+    'Monto dentro de 8 UIT':r.is_below_8_uit==null?'Desconocido':r.is_below_8_uit?'Sí':'No',
+    'Año UIT':r.uit_year,
   }));
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(data);
@@ -581,26 +605,8 @@ export function createStore({ seedDemoUsers = true, bootstrapAdmin = null } = {}
       let conRelevancia = 0;
       let excluidos = 0;
       for (const t of state.tenders) {
-        const res = scoreTender({
-          titulo: t.codigo_seace,
-          descripcion: t.objeto,
-          objeto_contratacion: t.tipo_objeto,
-          monto_estimado: t.valor_estimado,
-          region: t.region,
-          entidad_nombre: t.entidad,
-          tipo_proceso: t.tipo_proceso,
-          raw_payload: t.raw_payload,
-        });
-        t.relevance_score = res.relevance_score;
-        t.primary_tag = res.primary_tag;
-        t.matched_tags = res.matched_tags;
-        t.matched_keywords = res.matched_keywords;
-        t.is_minor_contract = res.is_minor_contract;
-        t.es_menor_cuantia = res.is_minor_contract;
-        if (res.relevance_score > 0) {
-          t.match_score = res.relevance_score;
-          conRelevancia += 1;
-        }
+        const res=assessTender(t);
+        if(res.relevance_score>0)conRelevancia++;
         if (res.primary_tag === 'EXCLUIDO') {
           excluidos += 1;
         }
@@ -618,12 +624,12 @@ export function createStore({ seedDemoUsers = true, bootstrapAdmin = null } = {}
 
 const VALID_ROLES = new Set(['admin', 'user']);
 
-export function computeAdminOverview(store) {
+export function computeAdminOverview(store,now=new Date()) {
   const tenders = store.tenders || [];
   const users = store.users || [];
-  const vigentes = tenders.filter((t) => String(t.estado || '').toLowerCase().includes('vigente')).length;
+  const vigentes = tenders.filter((t) => confirmedActive(t,now)).length;
   const menores = tenders.filter((t) => t.is_minor_contract || t.es_menor_cuantia).length;
-  const oportunidadesTi = tenders.filter((t) => Number(t.relevance_score || 0) >= 40).length;
+  const oportunidadesTi = tenders.filter((t) => t.classification_ti==='TI').length;
 
   return {
     usuarios_totales: users.length,

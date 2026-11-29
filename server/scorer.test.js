@@ -53,10 +53,11 @@ test('SoaPeruOpportunityScorer preserves IT tenders via tech immunity even with 
   assert.ok(res.relevance_score > 0);
 });
 
-test('isMinorProcurement validates 8 UIT threshold and MC process type', () => {
-  assert.equal(isMinorProcurement(42800, 'AS'), true);
-  assert.equal(isMinorProcurement(42801, 'AS'), false);
-  assert.equal(isMinorProcurement(100000, 'MC'), true);
+test('isMinorProcurement requires explicit modality and rejects a contradictory known amount', () => {
+  assert.equal(isMinorProcurement(42800, 'AS',2026), false);
+  assert.equal(isMinorProcurement(44000, 'MC',2026), true);
+  assert.equal(isMinorProcurement(44001, 'MC',2026), false);
+  assert.equal(isMinorProcurement(100000, 'MC',2026), false);
 });
 
 test('filterAndSortTenders filters by solo_menores, primary_tag, and search query', () => {

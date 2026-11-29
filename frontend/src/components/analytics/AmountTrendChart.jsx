@@ -19,12 +19,12 @@ function AmountTooltip({ active, payload, label }) {
       <p className="font-bold text-slate-800">{label}</p>
       <div className="mt-1.5 space-y-1">
         <p className="flex justify-between gap-4 text-slate-600">
-          <span>Presupuesto total:</span>
-          <span className="font-extrabold text-brand-700 tabular-nums">{fmtPEN(data.monto)}</span>
+          <span>Suma conocida:</span>
+          <span className="font-extrabold text-brand-700 tabular-nums">{data.monto==null?'N/D':fmtPEN(data.monto)}</span>
         </p>
         <p className="flex justify-between gap-4 text-slate-500 text-[11px]">
-          <span>Convocatorias:</span>
-          <span className="font-semibold text-slate-800 tabular-nums">{data.total}</span>
+          <span>Con monto / procesos:</span>
+          <span className="font-semibold text-slate-800 tabular-nums">{data.montos_conocidos} / {data.total}</span>
         </p>
       </div>
     </div>
@@ -46,8 +46,8 @@ export function AmountTrendChart({ data }) {
             <Icon name="banknote" className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Tendencia de Presupuesto Licitado</h3>
-            <p className="text-xs text-slate-500">Monto total convocado por el Estado en Soles (PEN)</p>
+            <h3 className="text-sm font-bold text-slate-900">Tendencia de montos conocidos</h3>
+            <p className="text-xs text-slate-500">Solo procesos guardados en el periodo con monto conocido en PEN; no representa todo el mercado.</p>
           </div>
         </div>
       </div>

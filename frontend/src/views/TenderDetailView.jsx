@@ -1,3 +1,4 @@
+import {AssessmentDetails} from '../components/dashboard/Assessment.jsx'
 // Vista de Detalle Completa y Compartible de Licitación (/licitaciones/:ocid)
 // Diseño B2B corporativo de alta confiabilidad con 5 pestañas de inspección técnica.
 
@@ -152,7 +153,7 @@ export default function TenderDetailView() {
                 <ScoreRing p={effectiveScore} primaryTag={bid.primary_tag} className="h-10 w-10" />
                 <div className="leading-tight">
                   <div className="flex items-center gap-1 text-xs font-bold text-brand-900">
-                    <Icon name="sparkles" className="h-3.5 w-3.5 text-brand-500" /> Score SOAPERU
+                    <Icon name="sparkles" className="h-3.5 w-3.5 text-brand-500" /> Afinidad TI
                   </div>
                   <span className={`text-[11px] font-semibold ${matchTone}`}>{matchLabel}</span>
                 </div>
@@ -209,7 +210,7 @@ export default function TenderDetailView() {
         {/* Pestañas de Navegación del Detalle */}
         <div className="flex border-t border-slate-200 bg-slate-50 px-4 md:px-6 overflow-x-auto scroll-thin">
           {[
-            { id: 'resumen', label: 'Resumen & Análisis IA', icon: 'sparkles' },
+            { id: 'resumen', label: 'Resumen y clasificación', icon: 'sparkles' },
             { id: 'items', label: `Requerimientos e Ítems (${bid.items?.length || 0})`, icon: 'box' },
             { id: 'cronograma', label: 'Cronograma & Plazos', icon: 'clock' },
             { id: 'documentos', label: `Documentos Oficiales (${bid.documentos?.length || 0})`, icon: 'file-text' },
@@ -233,7 +234,8 @@ export default function TenderDetailView() {
 
       {/* Contenido de las Pestañas */}
       <section className="space-y-4">
-        {/* Pestaña 1: Resumen & Análisis IA */}
+        <AssessmentDetails bid={bid}/>
+        {/* Pestaña 1: Resumen y clasificación */}
         {activeTab === 'resumen' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="card p-5 space-y-4 lg:col-span-2">
@@ -268,7 +270,7 @@ export default function TenderDetailView() {
               {/* Palabras clave extraídas */}
               {bid.palabras_clave && bid.palabras_clave.length > 0 && (
                 <div className="pt-2">
-                  <span className="text-xs font-bold text-slate-500 block mb-2">Términos Clave Extraídos por IA:</span>
+                  <span className="text-xs font-bold text-slate-500 block mb-2">Términos detectados por reglas:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {bid.palabras_clave.map((kw) => (
                       <span key={kw} className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 border border-slate-200">
@@ -285,7 +287,7 @@ export default function TenderDetailView() {
               <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-500/20 blur-2xl" />
               <h2 className="text-xs font-bold uppercase tracking-wider text-brand-300 flex items-center gap-2">
                 <Icon name="sparkles" className="h-4 w-4" />
-                Análisis de Oportunidad IA
+                Evidencia de clasificación
               </h2>
               <ul className="space-y-2.5 text-xs text-slate-200 leading-relaxed">
                 {(bid.motivos_ia || []).map((m, idx) => (
@@ -298,12 +300,7 @@ export default function TenderDetailView() {
                 ))}
               </ul>
 
-              <div className="border-t border-white/10 pt-3 flex items-center justify-between text-xs">
-                <span className="text-slate-400">Confianza de clasificación:</span>
-                <span className="font-bold text-white tabular-nums">
-                  {bid.rubro_confianza ? `${Math.round(bid.rubro_confianza * 100)}%` : '85%'}
-                </span>
-              </div>
+              <p className="border-t border-white/10 pt-3 text-xs text-slate-300">Puntaje por reglas de 0 a 100. No estima una probabilidad.</p>
             </div>
           </div>
         )}

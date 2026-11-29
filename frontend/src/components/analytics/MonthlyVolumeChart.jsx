@@ -39,24 +39,20 @@ function CustomTooltip({ active, payload, label }) {
   if (!active || !payload || !payload.length) return null
 
   const totalCount = payload.reduce((acc, p) => acc + (Number(p.value) || 0), 0)
-  const totalMonto = payload.reduce((acc, p) => {
-    const m = p.payload?.[`monto_${p.dataKey}`] || 0
-    return acc + Number(m)
-  }, 0)
 
   return (
     <div className="rounded-xl border border-slate-200/80 bg-white/95 p-3 shadow-xl backdrop-blur-md">
       <div className="border-b border-slate-100 pb-1.5 mb-2">
         <p className="text-xs font-bold text-slate-800">{label}</p>
         <p className="text-[11px] text-slate-400">
-          {totalCount} procesos · {fmtPEN(totalMonto)}
+          {totalCount} procesos · suma conocida {payload[0]?.payload?.monto==null?'N/D':fmtPEN(payload[0].payload.monto,2)}
         </p>
       </div>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const count = entry.value
           if (!count) return null
-          const monto = entry.payload?.[`monto_${entry.dataKey}`] || 0
+          const monto = entry.payload?.[`monto_${entry.dataKey}`]
           return (
             <div key={`tip-${index}`} className="flex items-center justify-between gap-4 text-xs">
               <span className="flex items-center gap-1.5">
@@ -68,7 +64,7 @@ function CustomTooltip({ active, payload, label }) {
               </span>
               <span className="text-right tabular-nums">
                 <span className="font-bold text-slate-900">{count}</span>
-                <span className="text-[11px] text-slate-400 ml-1.5">({fmtPEN(monto)})</span>
+                <span className="text-[11px] text-slate-400 ml-1.5">({monto==null?'N/D':fmtPEN(monto,2)})</span>
               </span>
             </div>
           )
@@ -98,7 +94,7 @@ export function MonthlyVolumeChart({ data, grupos, groupBy, onGroupByChange, mes
             <h3 className="text-sm font-bold text-slate-900">Volumen Mensual de Convocatorias</h3>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Distribución temporal de licitaciones públicas según {isTipo ? 'objeto contractual' : 'rubro clasificado por IA'}.
+            Distribución temporal de licitaciones públicas según {isTipo ? 'objeto contractual' : 'rubro'}.
           </p>
         </div>
 
@@ -120,7 +116,7 @@ export function MonthlyVolumeChart({ data, grupos, groupBy, onGroupByChange, mes
                 !isTipo ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              Por Rubro IA
+              Por Rubro
             </button>
           </div>
 

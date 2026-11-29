@@ -547,10 +547,10 @@ export default function AdminView() {
                     <div>
                       <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                         <Icon name="sparkles" className="h-3.5 w-3.5 text-brand-600" />
-                        Motor de Scoring SOAPERU TI
+                        Clasificación y afinidad TI por reglas
                       </h3>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Re-evalúa las 7 líneas TI, códigos CUBSO y exclusiones sobre toda la base de datos.
+                        Recalcula TI, No TI o Por revisar, afinidad de 0 a 100, etiquetas y referencia UIT. No cambia montos ni avance del recolector.
                       </p>
                     </div>
                     <button
@@ -560,7 +560,7 @@ export default function AdminView() {
                       className="btn-secondary text-xs self-start sm:self-auto font-bold border-brand-200 text-brand-800 hover:bg-brand-100"
                     >
                       <Icon name="sparkles" className={`h-3.5 w-3.5 ${isRecalculating ? 'animate-spin' : ''}`} />
-                      {isRecalculating ? 'Recalculando...' : 'Recalcular Scoring Retroactivo'}
+                      {isRecalculating ? 'Recalculando...' : 'Recalcular clasificación y afinidad TI'}
                     </button>
                   </div>
 

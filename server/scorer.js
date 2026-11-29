@@ -5,7 +5,9 @@
  * Portado desde backend/src/services/soaperu_scorer.py para ejecución nativa en Node.js.
  */
 
-export const TOPE_MENOR_CUANTIA_PEN = 42800.0;
+import {uitInfo,procurementFacts} from '../shared/procurement.js';
+export const TOPE_MENOR_CUANTIA_PEN = uitInfo().limit;
+export const SCORING_VERSION=2;
 
 export const RUBROS_VALIDOS = [
   'Tecnología y Software',
@@ -132,7 +134,7 @@ export const EXCLUSION_WORDS = [
   'asfalto', 'parque automotor', 'descolmatacion', 'limpieza publica', 'recolector',
   'camion recolector', 'uniformes', 'vigilancia', 'guardiania', 'guardianía',
   'mantenimiento mecanico', 'llantas', 'repuestos de vehiculo', 'refrigerio',
-  'residuos solidos', 'maleza', 'fumigacion',
+  'residuos solidos', 'maleza', 'fumigacion', 'riego', 'irrigacion', 'supervision de obra', 'supervision de la obra', 'obras civiles', 'canal de regadio',
 ];
 
 export const TECH_IMMUNITY_TERMS = [
@@ -174,7 +176,7 @@ export function extractCubsoCodes(rawPayload) {
         if (ac && typeof ac === 'object') {
           const code = String(ac.id || '').trim();
           const desc = String(ac.description || '').trim();
-          if (code) cubsoList.push({ code, desc, scheme: 'ADDITIONAL' });
+          if (code) cubsoList.push({ code, desc, scheme: String(ac.scheme||'').toUpperCase() });
         }
       }
     }
@@ -182,189 +184,66 @@ export function extractCubsoCodes(rawPayload) {
   return cubsoList;
 }
 
-export function isMinorProcurement(monto, tipoProceso = null) {
-  if (tipoProceso && String(tipoProceso).trim().toUpperCase() === 'MC') {
-    return true;
-  }
-  if (monto !== null && monto !== undefined && Number(monto) > 0 && Number(monto) <= TOPE_MENOR_CUANTIA_PEN) {
-    return true;
-  }
-  return false;
+export function isMinorProcurement(monto, tipoProceso = null, year = new Date().getFullYear()) {
+  return procurementFacts(monto,tipoProceso,String(year)+'-01-01').is_minor_contract;
 }
 
-export function scoreTender({
-  titulo = '',
-  descripcion = '',
-  objeto_contratacion = '',
-  monto_estimado = 0,
-  region = '',
-  entidad_nombre = '',
-  tipo_proceso = null,
-  raw_payload = null,
-}) {
-  const rawText = `${titulo || ''} ${descripcion || ''} ${entidad_nombre || ''}`;
-  const textNorm = cleanTextForMatching(rawText);
-  const paddedText = ` ${textNorm} `;
-
-  const isMinor = isMinorProcurement(monto_estimado, tipo_proceso);
-  const cubsoCodes = extractCubsoCodes(raw_payload);
-
-  // 1. Filtro de exclusión negativa
-  let hasExclusion = false;
-  let excludedTermFound = null;
-  for (const exc of EXCLUSION_WORDS) {
-    const excNorm = cleanTextForMatching(exc);
-    if (excNorm && paddedText.includes(` ${excNorm} `)) {
-      hasExclusion = true;
-      excludedTermFound = exc;
-      break;
-    }
+const STRONG_TECH=[...TECH_IMMUNITY_TERMS,'erp','business intelligence','inteligencia de negocios',
+  'tableros de control','dashboard','analitica de datos','firewall','seguridad informatica','siem',
+  'microsoft','sharepoint','azure','correo institucional','facturacion electronica','integracion sunat',
+  'portal web','aplicacion movil','desarrollo web','programacion de software','sistema informatico',
+  'plataforma web','api rest','computadora','computadoras','servidores informaticos','equipos informaticos',
+  'laptop','laptops','hardware','centro de datos'];
+const matches=(text,terms)=>[...new Set(terms.filter(term=>(' '+text+' ').includes(' '+cleanTextForMatching(term)+' ')))];
+function unitsFor(input) {
+  const units=[{source:'descripcion',text:cleanTextForMatching(`${input.titulo||''} ${input.descripcion||''}`)}];
+  const items=Array.isArray(input.raw_payload?.tender?.items)?input.raw_payload.tender.items:(input.items||[]);
+  for(const [index,item] of items.entries()) {
+    const classifications=[item.classification,...(Array.isArray(item.additionalClassifications)?item.additionalClassifications:[])].filter(Boolean);
+    units.push({source:'item:'+String(item.id??index),text:cleanTextForMatching([item.description||item.descripcion||'',...classifications.map(c=>c.description||'')].join(' '))});
   }
-
-  let hasTechImmunity = false;
-  if (hasExclusion) {
-    for (const imm of TECH_IMMUNITY_TERMS) {
-      const immNorm = cleanTextForMatching(imm);
-      if (immNorm && paddedText.includes(` ${immNorm} `)) {
-        hasTechImmunity = true;
-        break;
-      }
-    }
+  return units;
+}
+export function scoreTender(input={}) {
+  const {objeto_contratacion='',monto_estimado=null,region='',tipo_proceso=null,fecha_publicacion=null}=input;
+  const facts=procurementFacts(monto_estimado,tipo_proceso,fecha_publicacion);
+  const units=unitsFor(input).map(unit=>({...unit,tech:matches(unit.text,STRONG_TECH),negative:matches(unit.text,EXCLUSION_WORDS)}));
+  const hasTech=units.some(unit=>unit.tech.length);
+  const negativeOnly=units.some(unit=>unit.negative.length&&!unit.tech.length);
+  const hasNegative=units.some(unit=>unit.negative.length);
+  const classification=hasTech?(negativeOnly?'POR_REVISAR':'TI'):(hasNegative?'NO_TI':'POR_REVISAR');
+  const evidence=units.flatMap(unit=>[...unit.tech.map(term=>({source:unit.source,kind:'TI',term})),...unit.negative.map(term=>({source:unit.source,kind:'NO_TI',term}))]).slice(0,40);
+  const cubsoCodes=extractCubsoCodes(input.raw_payload);
+  const cubsoEvidence=cubsoCodes.filter(c=>['CUBSO','UNSPSC'].includes(c.scheme)&&/^4323\d{4,}$/.test(c.code));
+  for(const item of cubsoEvidence.slice(0,10))evidence.push({source:'clasificacion:'+item.scheme,kind:'INDICIO_TI',term:item.code});
+  const reason=classification==='TI'?'Evidencia tecnológica en el objeto o en los ítems.':classification==='NO_TI'?'Evidencia de un objeto ajeno a TI, sin contexto tecnológico explícito.':hasTech?'Hay evidencia tecnológica y no tecnológica en partes distintas; requiere revisión.':'La evidencia disponible no permite confirmar TI ni No TI.';
+  const common={...facts,classification_ti:classification,classification_reasons:[reason],classification_evidence:evidence,scoring_version:SCORING_VERSION};
+  if(classification!=='TI')return {...common,relevance_score:0,match_score:0,primary_tag:classification==='NO_TI'?'EXCLUIDO':'OTROS',matched_tags:[],matched_keywords:[],breakdown:{motivo:reason}};
+  const text=units.map(unit=>unit.text).join(' '),tagScores={},keywords=[];
+  for(const [tag,cfg] of Object.entries(SOAPERU_TAXONOMY)) {
+    let score=0;const found=new Set();
+    for(const brand of matches(text,cfg.brand_keywords||[])){score+=45;found.add(brand);}
+    let primary=0;
+    for(const term of matches(text,cfg.primary_keywords))if(!found.has(term)){score+=primary===0&&score===0?30:10;primary++;found.add(term);}
+    for(const term of matches(text,cfg.secondary_keywords))if(!found.has(term)){score+=score===0?15:5;found.add(term);}
+    if(score){tagScores[tag]=score*(cfg.weight??1);keywords.push(...found);}
   }
-
-  if (hasExclusion && !hasTechImmunity) {
-    return {
-      relevance_score: 0,
-      primary_tag: 'EXCLUIDO',
-      matched_tags: [],
-      matched_keywords: [`excluido:${excludedTermFound}`],
-      is_minor_contract: isMinor,
-      breakdown: {
-        motivo: `Descartado por término no TI: '${excludedTermFound}'`,
-        cubso_bonus: 0,
-        region_bonus: 0,
-      },
-    };
-  }
-
-  // 2. Evaluación por línea de negocio SOAPERU
-  const tagScores = {};
-  const matchedTags = [];
-  const allMatchedKeywords = [];
-
-  for (const [tag, cfg] of Object.entries(SOAPERU_TAXONOMY)) {
-    let scoreLine = 0.0;
-    const foundKeywordsInLine = [];
-
-    for (const brand of cfg.brand_keywords || []) {
-      const bNorm = cleanTextForMatching(brand);
-      if (bNorm && paddedText.includes(` ${bNorm} `)) {
-        scoreLine += 45.0;
-        foundKeywordsInLine.push(brand);
-      }
-    }
-
-    let primaryMatches = 0;
-    for (const kw of cfg.primary_keywords) {
-      const kNorm = cleanTextForMatching(kw);
-      if (kNorm && paddedText.includes(` ${kNorm} `) && !foundKeywordsInLine.includes(kw)) {
-        scoreLine += primaryMatches === 0 && scoreLine === 0.0 ? 30.0 : 10.0;
-        primaryMatches += 1;
-        foundKeywordsInLine.push(kw);
-      }
-    }
-
-    for (const kw of cfg.secondary_keywords) {
-      const kNorm = cleanTextForMatching(kw);
-      if (kNorm && paddedText.includes(` ${kNorm} `) && !foundKeywordsInLine.includes(kw)) {
-        scoreLine += scoreLine === 0.0 ? 15.0 : 5.0;
-        foundKeywordsInLine.push(kw);
-      }
-    }
-
-    if (scoreLine > 0) {
-      tagScores[tag] = scoreLine * (cfg.weight ?? 1.0);
-      matchedTags.push(tag);
-      allMatchedKeywords.push(...foundKeywordsInLine);
-    }
-  }
-
-  // 3. Bonificación CUBSO (8111 = Servicios TI, 4323 = Software)
-  let cubsoBonus = 0;
-  const cubsoMatches = [];
-  for (const item of cubsoCodes) {
-    if (item.code.startsWith('8111')) {
-      cubsoBonus = Math.max(cubsoBonus, 20);
-      cubsoMatches.push(`CUBSO:8111 (${item.code})`);
-    } else if (item.code.startsWith('4323')) {
-      cubsoBonus = Math.max(cubsoBonus, 20);
-      cubsoMatches.push(`CUBSO:4323 (${item.code})`);
-    }
-  }
-  if (cubsoMatches.length) {
-    allMatchedKeywords.push(...cubsoMatches);
-  }
-
-  // 4. Bonificación regional (Lambayeque / Norte del Perú)
-  let regionBonus = 0;
-  const regCandidate = cleanTextForMatching(`${region || ''} ${entidad_nombre || ''}`).toUpperCase();
-  for (const reg of REGIONES_PRIORITARIAS) {
-    if (regCandidate.includes(reg)) {
-      regionBonus = 5;
-      break;
-    }
-  }
-
-  // 5. Bonificación por Servicios y Menor Cuantía
-  const serviciosBonus = String(objeto_contratacion || '').trim().toUpperCase() === 'SERVICIOS' ? 5 : 0;
-  const menorBonus = isMinor ? 10 : 0;
-
-  if (Object.keys(tagScores).length === 0 && cubsoBonus === 0) {
-    return {
-      relevance_score: 0,
-      primary_tag: 'OTROS',
-      matched_tags: [],
-      matched_keywords: [],
-      is_minor_contract: isMinor,
-      breakdown: {
-        motivo: 'Sin términos afines a las 7 líneas de negocio de SOAPERU ni CUBSO TI.',
-        cubso_bonus: 0,
-        region_bonus: regionBonus,
-      },
-    };
-  }
-
-  let bestTag = 'OTROS';
-  let bestScore = 0.0;
-  const entries = Object.entries(tagScores);
-  if (entries.length > 0) {
-    entries.sort((a, b) => b[1] - a[1]);
-    bestTag = entries[0][0];
-    bestScore = entries[0][1];
-  } else if (cubsoBonus > 0) {
-    bestTag = 'DESARROLLO_SOFTWARE';
-    bestScore = 15.0;
-  }
-
-  const totalScore = bestScore + cubsoBonus + regionBonus + serviciosBonus + menorBonus;
-  const relevanceScore = Math.min(100, Math.max(0, Math.round(totalScore)));
-  const dedupKeywords = [...new Set(allMatchedKeywords)];
-
-  return {
-    relevance_score: relevanceScore,
-    primary_tag: bestTag,
-    matched_tags: matchedTags,
-    matched_keywords: dedupKeywords,
-    is_minor_contract: isMinor,
-    breakdown: {
-      base_tag_score: Math.round(bestScore * 10) / 10,
-      cubso_bonus: cubsoBonus,
-      region_bonus: regionBonus,
-      servicios_bonus: serviciosBonus,
-      menor_bonus: menorBonus,
-      tag_breakdown: Object.fromEntries(
-        Object.entries(tagScores).map(([k, v]) => [k, Math.round(v * 10) / 10]),
-      ),
-    },
-  };
+  const best=Object.entries(tagScores).sort((a,b)=>b[1]-a[1])[0]||['TI_GENERAL',30];
+  const cubsoBonus=cubsoEvidence.length?20:0;
+  const regionNorm=cleanTextForMatching(region).toUpperCase();
+  const regionBonus=[...REGIONES_PRIORITARIAS].some(r=>regionNorm===r)?5:0;
+  const serviciosBonus=objeto_contratacion==='Servicios'?5:0,menorBonus=facts.is_minor_contract?10:0;
+  const score=Math.min(100,Math.max(0,Math.round(Math.max(30,best[1])+cubsoBonus+regionBonus+serviciosBonus+menorBonus)));
+  return {...common,relevance_score:score,match_score:score,primary_tag:best[0],matched_tags:Object.keys(tagScores),
+    matched_keywords:[...new Set([...keywords,...units.flatMap(unit=>unit.tech),...cubsoEvidence.map(c=>'CUBSO:'+c.code)])],
+    breakdown:{base_tag_score:best[1],cubso_bonus:cubsoBonus,region_bonus:regionBonus,servicios_bonus:serviciosBonus,menor_bonus:menorBonus,tag_breakdown:tagScores}};
+}
+export function assessTender(tender) {
+  const scored=scoreTender({titulo:tender.raw_payload?.tender?.title||tender.codigo_seace,
+    descripcion:tender.objeto||tender.descripcion_limpia,objeto_contratacion:tender.tipo_objeto,
+    monto_estimado:tender.valor_estimado,region:tender.region,tipo_proceso:tender.tipo_proceso,
+    fecha_publicacion:tender.fecha_publicacion,raw_payload:tender.raw_payload,items:tender.items});
+  Object.assign(tender,scored,{rubro:scored.classification_ti==='TI'?'Tecnología y Software':'Otros',rubro_confianza:null,ia_estado:'SCORING_REGLAS',
+    palabras_clave:scored.matched_keywords,motivos_ia:[...scored.classification_reasons,'Afinidad TI calculada por reglas de 0 a 100; no es una probabilidad ni IA generativa.']});
+  return tender;
 }

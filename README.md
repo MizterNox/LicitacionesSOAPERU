@@ -183,9 +183,9 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 
 - La afinidad se calcula con reglas; no es IA generativa ni una probabilidad de adjudicación.
 - Los montos, estados y plazos desconocidos deben mantenerse como desconocidos. La fuente no garantiza cobertura de todas las contrataciones menores y un monto bajo no confirma por sí solo esa modalidad.
-- El umbral UIT y la clasificación necesitan la revisión prevista en fase 2. No se presentan como validación normativa actual.
+- La fase 2 clasifica TI, No TI y Por revisar con evidencia; muestra Afinidad TI de 0 a 100 por reglas. La referencia UIT se configura por año y el monto bajo no confirma modalidad menor. [Criterios, cifras y límites](docs/classification-metrics.md).
 - Paginación y configuración central del recolector: fase 1 implementada; [funcionamiento y límites](docs/collector.md).
-- Mejoras de cifras y clasificación: fase 2; interfaz y pulso del recolector: fase 3.
+- Cifras y clasificación: fase 2 implementada; interfaz y pulso del recolector: fase 3 pendiente.
 - Envío real de alertas por correo: fase 4, pendiente. La respuesta de prueba actual es simulada.
 - Google y Supabase Auth: proveedor habilitado, OAuth publicado para usuarios externos y administrador vinculado. Se mantiene el modo de transición; véase [autenticación](docs/auth-migration.md).
 

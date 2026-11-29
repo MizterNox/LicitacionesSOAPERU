@@ -1,3 +1,4 @@
+import {ClassificationBadge} from './Assessment.jsx'
 // Data table de convocatorias — conectada dinámicamente con PostgreSQL vía la API Express.
 // Responsive: Modo tarjetas táctiles en dispositivos móviles (< md) y tabla densa en escritorio (>= md).
 
@@ -65,6 +66,7 @@ function DesktopRow({ c, selected, onSelect }) {
       </td>
       <td className="px-3 py-3">
         <p className="line-clamp-2 max-w-[420px] text-[13px] leading-snug text-slate-700">{c.objeto}</p>
+        <ClassificationBadge value={c.classification_ti}/>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <TipoObjetoBadge tipo={c.tipo_objeto} />
           {c.rubro && <RubroBadge rubro={c.rubro} />}
@@ -145,6 +147,7 @@ function MobileCard({ c, selected, onSelect }) {
       <p className="mt-1.5 text-xs text-slate-700 leading-snug line-clamp-2">
         {c.objeto}
       </p>
+      <ClassificationBadge value={c.classification_ti}/>
 
       {/* Badges de Rubro IA y Tipo */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -181,7 +184,7 @@ function MobileCard({ c, selected, onSelect }) {
 
 export default function BiddingTable({ rows }) {
   const { state, dispatch } = useApp()
-  const totalCount = state.convocatorias?.length || 0
+  const totalCount = state.metrics?.total_convocatorias ?? state.convocatorias?.length ?? 0
 
   return (
     <section className="card overflow-hidden" aria-label="Resultados de convocatorias">
@@ -201,7 +204,7 @@ export default function BiddingTable({ rows }) {
               title="Ordenar resultados"
             >
               <option value="date">Más recientes</option>
-              <option value="match">Relevancia IA</option>
+              <option value="match">Afinidad TI</option>
               <option value="value">Valor estimado</option>
               <option value="deadline">Plazo más corto</option>
             </select>
@@ -210,6 +213,13 @@ export default function BiddingTable({ rows }) {
           <ExportMenu />
         </div>
       </div>
+
+      {!state.isLoading&&rows.length===0&&<div className="border-t border-slate-100 bg-amber-50 p-4 text-xs text-amber-900" role="status">
+        {state.filters.soloRelevantesTI&&state.metrics?.diagnostics?.ti_identificados===0&&<p>En los datos guardados no hay procesos identificados como TI. Cero puntos no convierte automáticamente un proceso en No TI; puede estar Por revisar.</p>}
+        {state.filters.soloMenores&&state.metrics?.diagnostics?.menores_confirmados===0&&<p>No hay modalidades menores confirmadas en los datos guardados. Un monto bajo por sí solo no cumple este filtro.</p>}
+        {state.filters.soloMenores&&state.metrics?.diagnostics?.montos_bajo_8_uit===0&&<p>Tampoco hay montos conocidos dentro de 8 UIT del año correspondiente.</p>}
+        <p>Revisa los filtros combinados o restablécelos para consultar todos los estados.</p>
+      </div>}
 
       {/* Vista Móvil: Tarjetas táctiles (< md) */}
       <div className="md:hidden">
@@ -254,7 +264,7 @@ export default function BiddingTable({ rows }) {
             <tr className="border-b border-slate-200 bg-slate-50/80">
               <th className="w-[84px] px-4 py-2.5">
                 <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <Icon name="sparkles" className="h-3 w-3 text-brand-500" /> Match IA
+                  <Icon name="sparkles" className="h-3 w-3 text-brand-500" /> Afinidad TI
                 </span>
               </th>
               <th className="w-[190px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Convocatoria</th>

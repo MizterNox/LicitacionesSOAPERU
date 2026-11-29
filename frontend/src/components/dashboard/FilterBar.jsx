@@ -1,3 +1,4 @@
+import {uitInfo} from '../../../../shared/procurement.js'
 // Filtros colapsables — conectados reactivamente con PostgreSQL y la API Express.
 // Cada control es "controlado": value ← state, onChange → dispatch(SET_FILTER).
 
@@ -82,10 +83,10 @@ export default function FilterBar() {
                 ? 'border-emerald-600 bg-emerald-600 text-white shadow-emerald-500/20'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
             }`}
-            title="Filtrar contrataciones de menor cuantía (≤ 8 UIT / S/ 42,800)"
+            title={`Solo modalidad menor confirmada. Referencia ${uitInfo().year}: 8 UIT ${uitInfo().limit==null?'sin configurar':'S/ '+uitInfo().limit.toLocaleString('es-PE')}. Un monto bajo no confirma la modalidad.`}
           >
             <Icon name="zap" className={`h-3.5 w-3.5 ${f.soloMenores ? 'text-white' : 'text-emerald-600'}`} />
-            <span>≤ 8 UIT</span>
+            <span>Menores confirmados</span>
           </button>
 
           <button
@@ -96,7 +97,7 @@ export default function FilterBar() {
                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-indigo-500/20'
                 : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
             }`}
-            title="Mostrar solo oportunidades con afinidad TI (min_score ≥ 30)"
+            title="Mostrar procesos con evidencia tecnológica: clasificación TI; cualquier objeto contractual"
           >
             <Icon name="sparkles" className={`h-3.5 w-3.5 ${f.soloRelevantesTI ? 'text-white' : 'text-indigo-600'}`} />
             <span>Solo Relevantes TI</span>
@@ -151,7 +152,7 @@ export default function FilterBar() {
         <div className="flex items-center gap-2">
           {f.soloMenores && (
             <span className="inline-flex items-center text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-medium">
-              Tope: S/ 42,800 PEN
+              Referencia {uitInfo().year}: {uitInfo().limit==null?'UIT sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')} PEN (8 UIT)`}
             </span>
           )}
         </div>
@@ -238,7 +239,7 @@ export default function FilterBar() {
             {/* Rubro (Clasificación por IA) */}
             <div>
               <label htmlFor="f-rubro" className="field-label flex items-center gap-1.5">
-                <Icon name="tag" className="h-3 w-3 text-brand-600" /> Rubro (IA)
+                <Icon name="tag" className="h-3 w-3 text-brand-600" /> Rubro
               </label>
               <div className="relative">
                 <select

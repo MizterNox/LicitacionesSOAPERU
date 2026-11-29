@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = path.join(root, 'outputs', 'collector-portable', 'Recolector-LicitLens');
 const modules = ['scripts/run-collector.mjs', 'scripts/collector-client.mjs', 'scripts/windows-secret.mjs',
   'scripts/sync-oece-local.mjs', 'scripts/portable.mjs', 'scripts/transfer.mjs',
-  'server/oece.js', 'server/scorer.js', 'server/oeceCore.js', 'server/oeceHttp.js', 'server/oeceDetails.js', 'server/oeceSource.js', 'server/collectorProtocol.js'];
+  'server/oece.js', 'server/scorer.js', 'server/oeceCore.js', 'server/oeceHttp.js', 'server/oeceDetails.js', 'server/oeceSource.js', 'server/collectorProtocol.js', 'shared/procurement.js'];
 const launchers = ['Preparar transferencia.cmd', 'Activar en este equipo.cmd',
   'Actualizar ahora.cmd', 'Comprobar OECE.cmd', 'Diagnosticar Windows.cmd', 'LEEME.txt'];
 // Never scan or copy private state; refuse an existing destination instead of overwriting it.

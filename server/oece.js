@@ -1,7 +1,7 @@
 import {fetchOeceJson} from './oeceHttp.js';
 export {fetchOeceJson} from './oeceHttp.js';
 import crypto from 'node:crypto';
-import { scoreTender } from './scorer.js';
+import { scoreTender,SCORING_VERSION } from './scorer.js';
 import {officialPageUrl} from './oeceSource.js';
 import {recordState,confirmedDeadline} from './oeceDetails.js';
 
@@ -52,13 +52,13 @@ export function normalizeRecord(record,options,now=new Date()) {
   const enquiryEnd=date(t.enquiryPeriod?.endDate),enquiryStart=date(t.enquiryPeriod?.startDate);
   const enquiryDeadline=enquiryEnd&&enquiryStart&&Date.parse(enquiryEnd)>Date.parse(enquiryStart)?enquiryEnd:null;
   const scored=scoreTender({titulo:t.title,descripcion:t.description,objeto_contratacion:category,monto_estimado:amountPen,
-    region,entidad_nombre:buyer.name,tipo_proceso:t.procurementMethodDetails,raw_payload:r});
+    region,entidad_nombre:buyer.name,tipo_proceso:t.procurementMethodDetails,fecha_publicacion:published,raw_payload:r});
   const docs=(Array.isArray(t.documents)?t.documents:[]).map(d=>({id:String(d.id||''),nombre:String(d.title||'Documento oficial'),
     formato:d.format||'',actualizado:d.datePublished||null,url:officialUrl(d.url)})).filter(d=>d.url);
   const raw={ocid,id:r.id,date:r.date,buyer,tender:{...t,documents:(t.documents||[]).filter(d=>officialUrl(d.url))}};
   // Do not copy bidder/person lists into the app's public record.
   delete raw.tender.tenderers;
-  return {id:ocid,ocid,id_proceso:String(t.id||''),codigo_seace:String(t.title||t.id||ocid),entidad:buyer.name||'Entidad no especificada',
+  return {...scored,id:ocid,ocid,id_proceso:String(t.id||''),codigo_seace:String(t.title||t.id||ocid),entidad:buyer.name||'Entidad no especificada',
     entidad_ruc:party.identifier?.scheme==='PE-RUC'?party.identifier.id:null,
     objeto:String(t.description||t.title||''),descripcion_limpia:String(t.description||t.title||''),descripcion_original:String(t.description||''),
     tipo_objeto:category,tipo_proceso:t.procurementMethodDetails||'',modalidad:t.procurementMethodDetails||'',
@@ -72,7 +72,7 @@ export function normalizeRecord(record,options,now=new Date()) {
     is_minor_contract:scored.is_minor_contract,es_menor_cuantia:scored.is_minor_contract,
     documentos:docs,items:(t.items||[]).map(i=>({id:String(i.id||''),codigo_cubso:i.classification?.scheme==='CUBSO'?i.classification.id:null,
       descripcion:i.description||'',cantidad:i.quantity??null,unidad:i.unit?.name||'',estado:i.statusDetails||i.status||'Sin especificar'})),
-    hitos:[{nombre:'Convocatoria publicada',fecha:published},...(enquiryDeadline?[{nombre:'Cierre de consultas',fecha:enquiryDeadline}]:[]),...(deadline?[{nombre:'Cierre de ofertas',fecha:deadline}]:[])],fase_actual:null,motivos_ia:['Clasificación por reglas SOAPERU; no utiliza IA generativa.'],
+    hitos:[{nombre:'Convocatoria publicada',fecha:published},...(enquiryDeadline?[{nombre:'Cierre de consultas',fecha:enquiryDeadline}]:[]),...(deadline?[{nombre:'Cierre de ofertas',fecha:deadline}]:[])],fase_actual:null,motivos_ia:[...scored.classification_reasons,'Afinidad TI calculada por reglas de 0 a 100; no es una probabilidad ni IA generativa.'],
     raw_payload:raw,source:'OECE_OCDS',source_updated_at:updated,source_fingerprint:crypto.createHash('sha256').update(JSON.stringify(r)).digest('hex'),
     source_url:'https://contratacionesabiertas.oece.gob.pe/api/v1/record/'+encodeURIComponent(ocid),imported_at:now.toISOString()};
 }
@@ -85,7 +85,7 @@ export function mergeBatch(state,batch,options,now=new Date()) {
     if(!item){result.total_invalidos++;continue;}
     if(batch.method)item.import_method=batch.method;
     const idx=byId.get(item.ocid),old=idx===undefined?null:state.tenders[idx];
-    if(old && (old.source!=='OECE_OCDS'||Date.parse(old.source_updated_at)>Date.parse(item.source_updated_at)||(old.source_fingerprint===item.source_fingerprint && (old.normalization_version||1)>=2 && old.estado===item.estado))){
+    if(old && (old.source!=='OECE_OCDS'||Date.parse(old.source_updated_at)>Date.parse(item.source_updated_at)||(old.source_fingerprint===item.source_fingerprint && (old.normalization_version||1)>=2 && old.scoring_version>=SCORING_VERSION && old.estado===item.estado))){
       result.total_ignorados++;continue;
     }
     if(old){state.tenders[idx]=item;result.total_actualizados++;}

@@ -1,3 +1,6 @@
+import {useApp} from '../../store/AppState.jsx'
+import {toApiFilters} from '../../lib/query.js'
+import {Link} from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { tendersApi } from '../../lib/api.js'
 import { fmtPEN } from '../../utils/format.js'
@@ -45,6 +48,8 @@ function AnalyticsSkeleton() {
 }
 
 export function AnalyticsView() {
+  const {state}=useApp()
+  const filterKey=JSON.stringify(toApiFilters(state))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [summary, setSummary] = useState(null)
@@ -53,29 +58,33 @@ export function AnalyticsView() {
   const [groupBy, setGroupBy] = useState('tipo') // 'tipo' | 'rubro'
   const [meses, setMeses] = useState(12)
 
-  const loadData = async () => {
+  const loadData = async (signal) => {
     setLoading(true)
     setError(null)
     try {
       const [sumRes, monthRes] = await Promise.all([
-        tendersApi.getMetricsSummary(),
-        tendersApi.getMonthlyMetrics(meses, groupBy),
+        tendersApi.getMetricsSummary(JSON.parse(filterKey),signal),
+        tendersApi.getMonthlyMetrics(meses, groupBy,JSON.parse(filterKey),signal),
       ])
+      if(signal?.aborted)return
       setSummary(sumRes)
       setMonthlyData(monthRes.data || [])
       setGrupos(monthRes.grupos || [])
     } catch (err) {
+      if(signal?.aborted)return
       console.error('Error al cargar analítica:', err)
       setError(err.message || 'No se pudieron cargar las métricas')
     } finally {
-      setLoading(false)
+      if(!signal?.aborted)setLoading(false)
     }
   }
 
   // Recargar al cambiar periodo o agrupación
   useEffect(() => {
-    loadData()
-  }, [meses, groupBy])
+    const controller=new AbortController()
+    loadData(controller.signal)
+    return ()=>controller.abort()
+  }, [meses, groupBy,filterKey,state.retryTick])
 
   if (loading && !summary) {
     return (
@@ -94,11 +103,11 @@ export function AnalyticsView() {
             Analítica de Contrataciones Públicas
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Métricas estratégicas consolidadas del SEACE con clasificación inteligente por IA.
+            Mismos filtros y búsqueda de Oportunidades. Sumas y promedio solo sobre montos conocidos en PEN; incluyen estados sin vigencia confirmada.
           </p>
         </div>
         <button
-          onClick={loadData}
+          onClick={()=>loadData()}
           disabled={loading}
           className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition-colors disabled:opacity-60"
         >
@@ -107,6 +116,7 @@ export function AnalyticsView() {
         </button>
       </div>
 
+      <p className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">La suma de vigentes confirmados se informa por separado. Los gráficos aplican además su periodo mensual. <Link to="/dashboard" className="font-bold text-brand-700 underline">Editar filtros en Oportunidades</Link></p>
       {/* Alerta de error si ocurre */}
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 flex items-center justify-between">
@@ -114,7 +124,7 @@ export function AnalyticsView() {
             <Icon name="alert-triangle" className="h-4 w-4 flex-shrink-0 text-red-500" />
             <span>{error}</span>
           </div>
-          <button onClick={loadData} className="font-bold underline ml-4">
+          <button onClick={()=>loadData()} className="font-bold underline ml-4">
             Reintentar
           </button>
         </div>
@@ -132,25 +142,25 @@ export function AnalyticsView() {
             bgIcon="bg-brand-50"
           />
           <MetricKpiCard
-            title="Presupuesto Total"
-            value={fmtPEN(summary.monto_total)}
-            subtitle="Monto estimado en Soles (PEN)"
+            title="Suma de montos conocidos"
+            value={summary.monto_total==null?'N/D':fmtPEN(summary.monto_total,2)}
+            subtitle={`${summary.montos_conocidos} de ${summary.total_convocatorias} con monto PEN`}
             icon="banknote"
             iconColor="text-emerald-600"
             bgIcon="bg-emerald-50"
           />
           <MetricKpiCard
-            title="Ticket Promedio"
-            value={fmtPEN(summary.ticket_promedio)}
-            subtitle="Por proceso de contratación"
+            title="Promedio de montos conocidos"
+            value={summary.ticket_promedio==null?'N/D':fmtPEN(summary.ticket_promedio,2)}
+            subtitle={`${summary.montos_conocidos} con monto; ${summary.montos_desconocidos} desconocidos excluidos`}
             icon="trending-up"
             iconColor="text-sky-600"
             bgIcon="bg-sky-50"
           />
           <MetricKpiCard
-            title="Rubros Detectados por IA"
-            value={(summary.top_rubros || []).length}
-            subtitle={summary.top_rubros?.[0] ? `Líder: ${summary.top_rubros[0].rubro}` : 'Categorías'}
+            title="Cobertura del monto"
+            value={`${summary.cobertura_montos}%`}
+            subtitle={`${summary.montos_desconocidos} procesos con monto desconocido`}
             icon="sparkles"
             iconColor="text-indigo-600"
             bgIcon="bg-indigo-50"
@@ -158,6 +168,7 @@ export function AnalyticsView() {
         </div>
       )}
 
+      {summary&&<p className="text-xs text-slate-600">TI: {summary.clasificacion_ti?.TI??0} · No TI: {summary.clasificacion_ti?.NO_TI??0} · Por revisar: {summary.clasificacion_ti?.POR_REVISAR??0}. Vigentes confirmados: {summary.vigentes}; suma conocida: {summary.monto_vigentes_confirmados==null?'N/D':fmtPEN(summary.monto_vigentes_confirmados,2)} ({summary.montos_conocidos_vigentes} con monto).</p>}
       {/* Fila 1 de gráficos: Gráfico temporal apilado + Dona de Rubros */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">

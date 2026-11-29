@@ -2,8 +2,9 @@
 const _now = new Date()
 export const TODAY = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate())
 
-export function fmtPEN(v) {
+export function fmtPEN(v, decimals = 0) {
   if (v == null) return null
+  if(decimals)return 'S/ '+Number(v).toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})
   return 'S/ ' + Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 

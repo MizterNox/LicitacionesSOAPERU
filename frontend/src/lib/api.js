@@ -235,9 +235,9 @@ export const tendersApi = {
   getLicitacionDetail: (ocid, signal) => apiFetch(`/api/licitaciones/${ocid}`, { signal }),
   getSuggestions: (q, signal) => apiFetch('/api/v1/search/suggest', { params: { q }, signal }),
   getRubros: (signal) => apiFetch('/api/v1/rubros', { signal }),
-  getMonthlyMetrics: (meses = 12, groupBy = 'tipo', signal) =>
-    apiFetch('/api/v1/metrics/monthly', { params: { meses, group_by: groupBy }, signal }),
-  getMetricsSummary: (signal) => apiFetch('/api/v1/metrics/summary', { signal }),
+  getMonthlyMetrics: (meses = 12, groupBy = 'tipo', params = {}, signal) =>
+    apiFetch('/api/v1/metrics/monthly', { params: { ...params, meses, group_by: groupBy }, signal }),
+  getMetricsSummary: (params = {}, signal) => apiFetch('/api/v1/metrics/summary', { params, signal }),
   downloadExport,
 }
 

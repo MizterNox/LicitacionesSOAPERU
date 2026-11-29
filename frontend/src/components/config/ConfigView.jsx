@@ -1,3 +1,4 @@
+import {uitInfo} from '../../../../shared/procurement.js'
 // Vista de Preferencias del Usuario (/config)
 // Permite personalizar categorías visibles (Servicios, Bienes, Obras) y filtros iniciales del tablero.
 // La gestión técnica (SEACE, scoring, cron y usuarios) vive exclusivamente en /admin.
@@ -187,9 +188,9 @@ export default function ConfigView() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 cursor-pointer hover:border-emerald-300 transition-colors">
             <div>
-              <p className="text-xs font-bold text-slate-800">Solo Contrataciones Menores (≤ 8 UIT)</p>
+              <p className="text-xs font-bold text-slate-800">Solo modalidades menores confirmadas</p>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                Prioriza procesos ágiles hasta S/ 42,800 PEN.
+                Exige modalidad menor indicada por la fuente. Referencia {uitInfo().year}: 8 UIT {uitInfo().limit==null?'sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')}`}; un monto bajo no confirma la modalidad.
               </p>
             </div>
             <input

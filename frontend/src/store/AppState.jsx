@@ -22,7 +22,7 @@ export const DEFAULT_FILTERS = {
   valorMax: '',
   plazo: 'todas', // 'todas' | '48h' | '7d' | '30d'
   fecha: 'todos',
-  soloMenores: false, // Por defecto: contrataciones menores <= 8 UIT (S/ 42,800)
+  soloMenores: false, // Solo modalidad menor confirmada por la fuente.
   primaryTag: 'todas',
   soloRelevantesTI: false,
 }
@@ -30,6 +30,7 @@ export const DEFAULT_FILTERS = {
 const initialState = {
   view: 'dashboard',
   convocatorias: [],
+  metrics: null,
   isLoading: true,
   error: null,
   selectedId: null,
@@ -37,7 +38,7 @@ const initialState = {
   mobileNavOpen: false,
   filtersOpen: false, // Filtros avanzados colapsados por defecto para mostrar la tabla arriba
   query: '',
-  sort: 'relevance',
+  sort: 'date',
   filters: { ...DEFAULT_FILTERS },
   cronStatus: null,
   tiposConfig: ['Servicios', 'Bienes', 'Obras'],
@@ -47,6 +48,8 @@ const initialState = {
 
 function reducer(state, action) {
   switch (action.type) {
+    case 'SET_DATASET':
+      return {...state,convocatorias:action.payload.convocatorias,metrics:action.payload.summary,isLoading:false,error:null};
     case 'SET_CONVOCATORIAS':
       return {
         ...state,

@@ -12,8 +12,8 @@ export function TopEntitiesTable({ entidades }) {
             <Icon name="building-2" className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Entidades con Mayor Presupuesto</h3>
-            <p className="text-xs text-slate-500">Compradores públicos más activos por volumen contratado</p>
+            <h3 className="text-sm font-bold text-slate-900">Entidades por monto conocido</h3>
+            <p className="text-xs text-slate-500">Por monto estimado conocido de los procesos filtrados</p>
           </div>
         </div>
       </div>
@@ -33,7 +33,7 @@ export function TopEntitiesTable({ entidades }) {
                   </span>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <span className="font-bold text-slate-900 tabular-nums">{fmtPEN(ent.monto)}</span>
+                  <span className="font-bold text-slate-900 tabular-nums">{ent.monto==null?'N/D':fmtPEN(ent.monto,2)}</span>
                   <span className="text-[11px] text-slate-400 ml-1.5">({ent.count} proc.)</span>
                 </div>
               </div>

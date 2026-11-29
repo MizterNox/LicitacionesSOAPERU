@@ -33,15 +33,15 @@ export function StatusBadge({ estado }) {
 // ---- Match Score & Semáforo de Relevancia SOAPERU S.R.L. ----
 export function scoreTier(p, primaryTag) {
   if (primaryTag === 'EXCLUIDO') {
-    return { label: 'Excluido', color: '#ef4444', glow: 'rgba(239,68,68,.28)', text: 'text-red-600', bg: 'bg-red-50 text-red-700 ring-red-500/20' }
+    return { label: 'No TI (reglas)', color: '#ef4444', glow: 'rgba(239,68,68,.28)', text: 'text-red-600', bg: 'bg-red-50 text-red-700 ring-red-500/20' }
   }
   if (p >= 75) {
-    return { label: 'Alta Relevancia TI', color: '#10b981', glow: 'rgba(16,185,129,.28)', text: 'text-emerald-600', bg: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' }
+    return { label: 'Alta afinidad TI', color: '#10b981', glow: 'rgba(16,185,129,.28)', text: 'text-emerald-600', bg: 'bg-emerald-50 text-emerald-700 ring-emerald-500/20' }
   }
   if (p >= 40) {
     return { label: 'Afinidad TI Media', color: '#f59e0b', glow: 'rgba(245,158,11,.30)', text: 'text-amber-600', bg: 'bg-amber-50 text-amber-700 ring-amber-500/20' }
   }
-  return { label: 'Baja Afinidad', color: '#94a3b8', glow: 'rgba(100,116,139,.20)', text: 'text-slate-500', bg: 'bg-slate-100 text-slate-600 ring-slate-400/20' }
+  return { label: 'Afinidad baja o sin confirmar', color: '#94a3b8', glow: 'rgba(100,116,139,.20)', text: 'text-slate-500', bg: 'bg-slate-100 text-slate-600 ring-slate-400/20' }
 }
 
 export function ScoreRing({ p, primaryTag, className = 'h-10 w-10' }) {
@@ -50,11 +50,11 @@ export function ScoreRing({ p, primaryTag, className = 'h-10 w-10' }) {
     <span
       className={`score-ring ${className}`}
       style={{ '--score': p, '--score-color': t.color, '--score-glow': t.glow }}
-      title={`Relevancia SOAPERU: ${p}% (${t.label})`}
+      title={`Afinidad TI: ${p}/100 (${t.label})`}
       role="img"
-      aria-label={`Relevancia ${p} por ciento, ${t.label.toLowerCase()}`}
+      aria-label={`Afinidad TI ${p} de 100, ${t.label.toLowerCase()}`}
     >
-      <span className={`score-ring__inner text-[11px] font-extrabold tabular-nums ${t.text}`}>{p}%</span>
+      <span className={`score-ring__inner text-[11px] font-extrabold tabular-nums ${t.text}`}>{p}</span>
     </span>
   )
 }
@@ -63,7 +63,7 @@ export function ScoreRing({ p, primaryTag, className = 'h-10 w-10' }) {
 export function ScoreCell({ p, primaryTag }) {
   const t = scoreTier(p, primaryTag)
   return (
-    <div className="flex flex-col items-center gap-1" title={`Relevancia SOAPERU: ${p}% — ${t.label}`}>
+    <div className="flex flex-col items-center gap-1" title={`Afinidad TI: ${p}/100 — ${t.label}`}>
       <ScoreRing p={p} primaryTag={primaryTag} className="h-10 w-10 transition-transform duration-200 group-hover:scale-110" />
       <span className={`text-[9px] font-extrabold uppercase tracking-[0.08em] text-center max-w-[70px] leading-tight ${t.text}`}>{t.label}</span>
     </div>
@@ -79,7 +79,8 @@ const SOAPERU_TAG_INFO = {
   MICROSOFT_CLOUD: { label: 'Microsoft 365', color: 'bg-blue-50 text-blue-700 ring-blue-500/20' },
   FACTURACION_ELECTRONICA: { label: 'Facturación SUNAT', color: 'bg-sky-50 text-sky-700 ring-sky-500/20' },
   DESARROLLO_SOFTWARE: { label: 'Desarrollo Software', color: 'bg-indigo-50 text-indigo-700 ring-indigo-500/20' },
-  EXCLUIDO: { label: 'No TI (Descartado)', color: 'bg-red-50 text-red-700 ring-red-500/20' },
+  EXCLUIDO: { label: 'No TI', color: 'bg-red-50 text-red-700 ring-red-500/20' },
+  TI_GENERAL: {label:'TI general',color:'bg-emerald-50 text-emerald-700 ring-emerald-500/20'},
   OTROS: { label: 'General', color: 'bg-slate-100 text-slate-600 ring-slate-400/20' },
 }
 

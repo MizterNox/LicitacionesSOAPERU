@@ -4,7 +4,7 @@
  * y las series temporales mensuales de analítica funcionen de forma determinista.
  */
 
-import { scoreTender } from './scorer.js';
+import { scoreTender,assessTender } from './scorer.js';
 
 function dateOffset(daysFromToday) {
   const d = new Date();
@@ -85,6 +85,7 @@ function buildSeedRecord(spec) {
     entidad_nombre: spec.entidad,
     tipo_proceso: spec.tipo_proceso,
     raw_payload: rawPayload,
+    fecha_publicacion: fechaPub,
   });
 
   const motivosIa = [
@@ -102,15 +103,11 @@ function buildSeedRecord(spec) {
     motivosIa.splice(scored.primary_tag !== 'OTROS' ? 1 : 0, 0, 'Contratación Menor (≤ 8 UIT / Menor Cuantía)');
   }
   if (spec.rubro) {
-    motivosIa.push(`Rubro identificado por IA: ${spec.rubro}`);
+    motivosIa.push(`Rubro de demostración: ${spec.rubro}`);
   }
 
-  const matchScore =
-    scored.relevance_score > 0
-      ? scored.relevance_score
-      : Math.min(100, Math.max(40, 70 + Math.round((spec.rubro_confianza || 0.85) * 15) + 10));
-
   return {
+    ...scored,
     id: spec.ocid,
     ocid: spec.ocid,
     id_proceso: spec.id_proceso,
@@ -123,7 +120,7 @@ function buildSeedRecord(spec) {
     rubro: spec.rubro,
     rubro_confianza: spec.rubro_confianza ?? 0.92,
     palabras_clave: spec.palabras_clave || scored.matched_keywords.slice(0, 5),
-    ia_estado: 'COMPLETADO',
+    ia_estado: 'SCORING_REGLAS',
     tipo_objeto: spec.tipo_objeto,
     estado: spec.estado,
     fecha_publicacion: fechaPub,
@@ -135,7 +132,7 @@ function buildSeedRecord(spec) {
     tipo_proceso: spec.tipo_proceso,
     es_menor_cuantia: scored.is_minor_contract,
     cui: spec.cui || spec.id_proceso,
-    match_score: matchScore,
+    match_score: scored.relevance_score,
     relevance_score: scored.relevance_score,
     primary_tag: scored.primary_tag,
     matched_tags: scored.matched_tags,
@@ -163,8 +160,9 @@ function buildSeedRecord(spec) {
       unidad: it.unidad,
       estado: 'Activo',
     })),
-    motivos_ia: motivosIa,
+    motivos_ia: [...scored.classification_reasons, ...motivosIa],
     raw_payload: rawPayload,
+    fecha_publicacion: fechaPub,
   };
 }
 
@@ -633,5 +631,5 @@ export function createSeedTenders() {
     },
   ];
 
-  return specs.map(buildSeedRecord);
+  return specs.map(spec=>assessTender(buildSeedRecord(spec)));
 }

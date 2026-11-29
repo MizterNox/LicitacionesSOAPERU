@@ -400,9 +400,23 @@ app.get('/api/licitaciones', (req, res) => {
     ...req.query,
     vigentes: req.query.vigentes,
   };
-  const results = filterAndSortTenders(store.tenders, params);
+  const now=new Date();
+  const results = filterAndSortTenders(store.tenders, params,{now});
+  if(req.query.include_summary==='true') {
+    const rows=filterAndSortTenders(store.tenders,params,{paginate:false,now});
+    return res.json({convocatorias:results,summary:summaryFor(rows,now)});
+  }
   return res.json(results);
 });
+
+function summaryFor(rows,now=new Date()) {
+  return {...computeMetricsSummary(rows,now),diagnostics:{
+    total_guardados:store.tenders.length,
+    ti_identificados:store.tenders.filter(t=>t.classification_ti==='TI').length,
+    menores_confirmados:store.tenders.filter(t=>t.is_minor_contract).length,
+    montos_bajo_8_uit:store.tenders.filter(t=>t.is_below_8_uit===true).length,
+  }};
+}
 
 app.get('/api/licitaciones/:ocid', (req, res) => {
   const tender = store.tenders.find((t) => t.ocid === req.params.ocid || t.id === req.params.ocid);
@@ -438,11 +452,13 @@ app.get('/api/v1/rubros', (req, res) => {
 app.get('/api/v1/metrics/monthly', (req, res) => {
   const meses = Math.min(60, Math.max(1, Number(req.query.meses || 12)));
   const groupBy = req.query.group_by === 'rubro' ? 'rubro' : 'tipo';
-  return res.json(computeMonthlyMetrics(store.tenders, meses, groupBy));
+  const rows=filterAndSortTenders(store.tenders,req.query,{paginate:false});
+  return res.json(computeMonthlyMetrics(rows, meses, groupBy));
 });
 
 app.get('/api/v1/metrics/summary', (req, res) => {
-  return res.json(computeMetricsSummary(store.tenders));
+  const rows=filterAndSortTenders(store.tenders,req.query,{paginate:false});
+  return res.json(summaryFor(rows));
 });
 
 // =========================================================================
