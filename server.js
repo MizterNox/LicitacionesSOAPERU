@@ -186,6 +186,7 @@ app.get(['/health', '/api/v1/health'], async (req,res) => {
 });
 app.post('/api/v1/etl/trigger', createManualImportHandler({pool,jwtSecret:JWT_SECRET}));
 app.post('/api/v1/etl/import-json', createManualImportHandler({pool,jwtSecret:JWT_SECRET,mode:'json'}));
+app.post('/api/v1/etl/collector', createManualImportHandler({pool,mode:'collector',collectorAuth:{tokenHash:process.env.COLLECTOR_TOKEN_SHA256,userId:process.env.COLLECTOR_USER_ID}}));
 if (pool) app.use('/api', databaseMiddleware(pool));
 
 // =========================================================================

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
 import {importOptions,fetchOecePage,normalizeRecord,mergeBatch,LIMITS,uploadedOeceBatch} from './oece.js';
 import {createManualImportHandler} from './manualImport.js';
 import {filterAndSortTenders} from './store.js';
@@ -142,4 +143,33 @@ test('an uploaded replay does not duplicate or replace the same source version',
  const state={tenders:[normalizeRecord(fixture(),opts,now)]};
  const batch=uploadedOeceBatch({records:[fixture()]},opts,now);
  const result=mergeBatch(state,batch,opts,now);assert.equal(result.total_ignorados,1);assert.equal(state.tenders.length,1);
+});
+
+test('collector credential is scoped to package import and logs automatic origin after commit',async()=>{
+ const db=mockDb(),token='lc_'+crypto.randomBytes(32).toString('base64url');
+ const handler=createManualImportHandler({pool:db.pool,mode:'collector',clock:()=>now,
+  collectorAuth:{tokenHash:crypto.createHash('sha256').update(token).digest('hex'),userId:'1'},
+  fetchPage:async()=>assert.fail('must never fetch OECE from cloud')});
+ const res=response(db.events);
+ await handler({body:{package:{records:[fixture()]}},headers:{authorization:'Bearer '+token}},res);
+ assert.equal(res.code,200);assert.equal(res.data.mode,'local_collector');
+ assert.ok(db.writes.some(w=>w.collection==='cronHistory'&&w.data.tipo_ejecucion==='AUTOMATICO'&&w.data.actor==='collector'));
+ assert.ok(db.writes.some(w=>w.collection==='tenders'&&w.data.import_method==='windows_collector'));
+ assert.ok(db.events.indexOf('commit')<db.events.indexOf('response'));
+ const ordinary=createManualImportHandler({pool:db.pool,jwtSecret:'unrelated',mode:'json',clock:()=>now});
+ const denied=response([]);await ordinary({body:{package:{records:[fixture()]}},headers:{authorization:'Bearer '+token}},denied);
+ assert.equal(denied.code,401);
+});
+test('collector rejects missing configuration, invalid key, disabled owner and invalid package before writes',async()=>{
+ const token='lc_'+crypto.randomBytes(32).toString('base64url');
+ const auth={tokenHash:crypto.createHash('sha256').update(token).digest('hex'),userId:'1'};
+ for(const scenario of ['disabled','wrong-key','missing-config','invalid-package']) {
+  const db=mockDb();
+  const pool=scenario==='disabled'?{query:async()=>({rows:[{rol:'admin',activo:'false'}]}),connect:async()=>assert.fail('no transaction')}:db.pool;
+  const handler=createManualImportHandler({pool,mode:'collector',collectorAuth:scenario==='missing-config'?{}:auth,clock:()=>now});
+  const res=response([]);
+  await handler({headers:{authorization:'Bearer '+(scenario==='wrong-key'?'wrong':token)},body:{package:{records:scenario==='invalid-package'?[{}]:[fixture()]}}},res);
+  assert.equal(res.code,scenario==='missing-config'?503:scenario==='invalid-package'?422:401);
+  assert.equal(db.writes.length,0);assert.ok(!db.events.includes('begin'));
+ }
 });

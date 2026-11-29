@@ -1,0 +1,11 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {protectSecret} from './windows-secret.mjs';
+const directory=process.argv[2];
+if(!directory)throw Error('Indica un directorio privado de estado fuera del repositorio.');
+await fs.mkdir(directory,{recursive:true});
+const token='lc_'+crypto.randomBytes(32).toString('base64url');
+const bootstrap=process.argv[3]==='--bootstrap';
+await fs.writeFile(path.join(directory,bootstrap?'bootstrap.dpapi':'credential.dpapi'),protectSecret(token,{machine:bootstrap}),{flag:'wx'});
+console.log(JSON.stringify({tokenHash:crypto.createHash('sha256').update(token).digest('hex')}));
