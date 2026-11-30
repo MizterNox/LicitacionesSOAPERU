@@ -1,3 +1,4 @@
+import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
 import {AssessmentDetails} from './Assessment.jsx'
 // Panel lateral de Vista Rápida — resumen ejecutivo que enlaza a la ficha completa (/licitaciones/:ocid).
 
@@ -5,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import { Icon } from '../ui/Icon.jsx'
 import { ScoreRing, TypeBadge, StatusBadge, RubroBadge, SoaPeruTagBadge, scoreTier } from './badges.jsx'
-import { fmtPEN, fmtDate, daysUntil } from '../../utils/format.js'
+import { fmtPEN } from '../../utils/format.js'
 
 function Meta({ label, value, valueClass = 'text-slate-900' }) {
   return (
@@ -22,11 +23,6 @@ export default function DetailPanel({ bid }) {
   const effectiveScore = bid.relevance_score ?? bid.match_score ?? 0
   const tier = scoreTier(effectiveScore, bid.primary_tag)
   const isMinor = Boolean(bid.is_minor_contract || bid.es_menor_cuantia)
-  const dLimite = bid.fecha_limite ? daysUntil(bid.fecha_limite) : null
-  const deadlineLabel = bid.fecha_limite
-    ? `${fmtDate(bid.fecha_limite)}${dLimite != null && dLimite >= 0 ? ` (${dLimite === 0 ? 'hoy' : `${dLimite}d`})` : ''}`
-    : 'No especificado'
-  const deadlineTone = dLimite != null && dLimite >= 0 && dLimite <= 2 ? 'text-red-600' : 'text-slate-900'
   const topMotivos = (bid.motivos_ia || []).slice(0, 3)
 
   return (
@@ -97,7 +93,7 @@ export default function DetailPanel({ bid }) {
             label="Valor estimado"
             value={bid.valor_estimado != null ? fmtPEN(bid.valor_estimado) : 'No disponible'}
           />
-          <Meta label="Plazo de ofertas" value={deadlineLabel} valueClass={deadlineTone} />
+          <div className="bg-white p-3"><TenderDeadlines bid={bid}/></div>
           <Meta
             label="Objeto contractual"
             value={`${bid.tipo_objeto || 'Servicios'} · ${bid.tipo_proceso || bid.modalidad || 'SEACE'}`}
@@ -107,6 +103,8 @@ export default function DetailPanel({ bid }) {
             value={`${bid.items?.length || 0} ítems · ${bid.documentos?.length || 0} docs`}
           />
         </dl>
+
+        <section className="space-y-2 rounded-xl border border-slate-200 p-3" aria-label="Bases del proceso"><h3 className="text-xs font-bold text-slate-800">Bases oficiales</h3><BasesAccess bid={bid} all/></section>
 
         {bid.rubro && (
           <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs">

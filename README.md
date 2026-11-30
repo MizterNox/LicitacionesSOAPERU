@@ -109,6 +109,8 @@ El recolector lee la **configuración central del panel Admin**: Servicios, Bien
 
 El panel distingue recorrido parcial y finalizado. OECE no informa el número exacto de pendientes: se indica si existe continuación, sin inventar un total. Los estados de los ítems y los plazos de consultas y ofertas se muestran por separado. Consulta [configuración, límites y actualización de equipos](docs/collector.md).
 
+La interfaz presenta el estado activo informado por los ítems como **Convocado**, con su procedencia en la explicación de la etiqueta. Esto no confirma vigencia para ofertar ni cambia las métricas o el filtro de vigentes. Tabla, vista rápida y ficha muestran **Consultas** y **Ofertas** por separado, con hora de Perú y “Sin confirmar” cuando falta el dato. Los accesos a bases seleccionan documentos oficiales cuyo nombre identifica las bases, priorizan las integradas y muestran el formato recibido; no sustituyen las bases por el primer documento del proceso ni prometen una vista PDF para archivos comprimidos. El acceso abre el enlace oficial, cuya disponibilidad depende de SEACE.
+
 La tarea Windows de la instalación principal ejecuta a las 09:00 y 15:00, hora Perú/Bogotá. Necesita equipo encendido, conexión y sesión Windows iniciada. **Actualizar historial** en la web solo consulta resultados: no inicia una tarea Windows. La extracción portátil es manual. La fase 3 permite instalar una tarea separada que envía un pulso cada cinco minutos, sin consultar OECE ni cambiar los horarios de extracción; [instalación e interpretación del estado](docs/collector.md#comunicación-del-recolector-fase-3).
 
 ### Preparar un recolector portátil

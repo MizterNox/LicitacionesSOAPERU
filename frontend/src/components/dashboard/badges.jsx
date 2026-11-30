@@ -1,3 +1,4 @@
+import {statusPresentation} from '../../lib/tenderPresentation.js'
 // Átomos visuales: TypeBadge, StatusBadge, ScoreRing, ScoreCell, TipoObjetoBadge.
 
 import { Icon } from '../ui/Icon.jsx'
@@ -18,14 +19,16 @@ export function TypeBadge({ tipo }) {
 // Estado del proceso (enum PostgreSQL: Vigente / Finalizado)
 export function StatusBadge({ estado }) {
   const vig = estado === 'Vigente'
+  const display=statusPresentation(estado)
   return (
     <span
+      title={display.description}
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
         vig ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
       }`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${vig ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
-      {estado}
+      {display.label}
     </span>
   )
 }

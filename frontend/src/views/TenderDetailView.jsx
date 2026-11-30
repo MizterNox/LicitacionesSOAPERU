@@ -1,3 +1,5 @@
+import {TenderDeadlines,BasesAccess} from '../components/dashboard/TenderAccess.jsx'
+import {basesDocuments,documentFormat,officialDocumentUrl,SEACE_SEARCH} from '../lib/tenderPresentation.js'
 import {AssessmentDetails} from '../components/dashboard/Assessment.jsx'
 // Vista de Detalle Completa y Compartible de Licitación (/licitaciones/:ocid)
 // Diseño B2B corporativo de alta confiabilidad con 5 pestañas de inspección técnica.
@@ -11,7 +13,7 @@ import { Icon } from '../components/ui/Icon.jsx'
 import { DetailSkeleton } from '../components/ui/Skeleton.jsx'
 import { ScoreRing, TypeBadge, StatusBadge, RubroBadge, SoaPeruTagBadge, scoreTier } from '../components/dashboard/badges.jsx'
 import Timeline from '../components/dashboard/Timeline.jsx'
-import { fmtPEN, fmtDate, daysUntil } from '../utils/format.js'
+import { fmtPEN, fmtDate } from '../utils/format.js'
 
 export default function TenderDetailView() {
   const { ocid } = useParams()
@@ -85,7 +87,7 @@ export default function TenderDetailView() {
   const tier = scoreTier(effectiveScore, bid.primary_tag)
   const matchTone = tier.text
   const matchLabel = tier.label
-  const dLimite = bid.fecha_limite ? daysUntil(bid.fecha_limite) : null
+  const bases=basesDocuments(bid)
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 p-4 md:p-6">
@@ -182,15 +184,7 @@ export default function TenderDetailView() {
               </span>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Plazo de Ofertas</span>
-              <span className={`mt-1 text-sm font-extrabold tabular-nums block ${dLimite != null && dLimite <= 2 ? 'text-red-600' : 'text-slate-900'}`}>
-                {bid.fecha_limite ? fmtDate(bid.fecha_limite) : 'No especificado'}
-                {dLimite != null && dLimite >= 0 && (
-                  <span className="ml-1 text-[11px] font-semibold text-slate-500">
-                    ({dLimite === 0 ? 'Cierra hoy' : dLimite === 1 ? '1 día restante' : `${dLimite} días restantes`})
-                  </span>
-                )}
-              </span>
+              <TenderDeadlines bid={bid}/>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Objeto de Contratación</span>
@@ -206,6 +200,8 @@ export default function TenderDetailView() {
             </div>
           </div>
         </div>
+
+        <div className="border-t border-slate-100 px-5 py-3"><BasesAccess bid={bid}/></div>
 
         {/* Pestañas de Navegación del Detalle */}
         <div className="flex border-t border-slate-200 bg-slate-50 px-4 md:px-6 overflow-x-auto scroll-thin">
@@ -350,7 +346,7 @@ export default function TenderDetailView() {
                         </td>
                         <td className="px-3 py-2.5">
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                            {it.estado || 'Activo'}
+                            {it.estado || 'Sin confirmar'}
                           </span>
                         </td>
                       </tr>
@@ -400,13 +396,13 @@ export default function TenderDetailView() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-slate-800 leading-snug">{doc.nombre}</p>
                         <p className="text-[11px] text-slate-400">
-                          {doc.formato || 'PDF'} {doc.actualizado ? `· ${doc.actualizado}` : ''}
+                          {documentFormat(doc)} {doc.actualizado ? `· ${doc.actualizado}` : ''}
                         </p>
                       </div>
                     </div>
-                    {doc.url ? (
+                    {officialDocumentUrl(doc.url) ? (
                       <a
-                        href={doc.url}
+                        href={officialDocumentUrl(doc.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-secondary h-8 px-2.5 text-xs shrink-0 flex items-center gap-1 shadow-xs"
@@ -465,14 +461,13 @@ export default function TenderDetailView() {
         <div className="flex items-center gap-2.5">
           <a
             href={
-              bid.documentos?.find((d) => d.url)?.url ||
-              'https://prodapp2.seace.gob.pe/seacebus-uiwd-pub/buscadorConvocatorias/buscadorConvocatorias.xhtml'
+              bases[0]?.url || SEACE_SEARCH
             }
             target="_blank"
             rel="noopener noreferrer"
             className="btn-primary h-9 px-4 text-xs flex items-center gap-1.5 shadow-sm"
           >
-            <Icon name="download" className="h-4 w-4" /> Descargar Bases Oficiales
+            <Icon name="download" className="h-4 w-4" /> {bases.length?`Ver bases oficiales · ${documentFormat(bases[0])}`:'Buscar bases en SEACE'}
           </a>
           <a
             href="https://prodapp2.seace.gob.pe/seacebus-uiwd-pub/buscadorConvocatorias/buscadorConvocatorias.xhtml"

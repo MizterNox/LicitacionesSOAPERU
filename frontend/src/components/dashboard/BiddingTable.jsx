@@ -1,3 +1,4 @@
+import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
 import {ClassificationBadge} from './Assessment.jsx'
 // Data table de convocatorias — conectada dinámicamente con PostgreSQL vía la API Express.
 // Responsive: Modo tarjetas táctiles en dispositivos móviles (< md) y tabla densa en escritorio (>= md).
@@ -6,32 +7,8 @@ import { useApp } from '../../store/AppState.jsx'
 import { Icon } from '../ui/Icon.jsx'
 import { ScoreCell, ScoreRing, TypeBadge, StatusBadge, TipoObjetoBadge, RubroBadge, SoaPeruTagBadge } from './badges.jsx'
 import { ExportMenu } from './ExportMenu.jsx'
-import { fmtPEN, fmtDateShort, daysUntil } from '../../utils/format.js'
+import { fmtPEN } from '../../utils/format.js'
 import { TableRowSkeleton, MobileCardSkeleton } from '../ui/Skeleton.jsx'
-
-function DeadlineCell({ c }) {
-  if (c.estado !== 'Vigente' || !c.fecha_limite) return <span className="text-xs text-slate-300">—</span>
-  const d = daysUntil(c.fecha_limite)
-  if (d < 0) {
-    return (
-      <div>
-        <div className="text-[13px] font-medium tabular-nums text-slate-400">{fmtDateShort(c.fecha_limite)}</div>
-        <div className="text-[11px] font-medium text-slate-400">Vencido</div>
-      </div>
-    )
-  }
-  const tone = d <= 2 ? 'text-red-600' : d <= 4 ? 'text-amber-600' : 'text-slate-600'
-  const sub = d <= 1 ? '≤ 24 h' : `${d} días`
-  return (
-    <div>
-      <div className={`text-[13px] font-bold tabular-nums ${tone}`}>{fmtDateShort(c.fecha_limite)}</div>
-      <div className={`flex items-center gap-1 text-[11px] font-medium ${tone} opacity-80`}>
-        {d <= 2 ? <Icon name="clock" className="h-3 w-3" /> : null}
-        {sub}
-      </div>
-    </div>
-  )
-}
 
 /** Fila para vista de escritorio */
 function DesktopRow({ c, selected, onSelect }) {
@@ -98,8 +75,9 @@ function DesktopRow({ c, selected, onSelect }) {
         <StatusBadge estado={c.estado} />
       </td>
       <td className="px-3 py-3">
-        <DeadlineCell c={c} />
+        <TenderDeadlines bid={c} />
       </td>
+      <td className="px-3 py-3"><BasesAccess bid={c}/></td>
       <td className="px-3 py-3 text-right">
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 opacity-0 transition-opacity group-hover:opacity-100">
           <Icon name="chevron-right" className="h-4 w-4" />
@@ -165,6 +143,7 @@ function MobileCard({ c, selected, onSelect }) {
         )}
       </div>
 
+      <div className="mt-2"><BasesAccess bid={c}/></div>
       {/* Fila inferior: Valor y Plazo */}
       <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
         <div>
@@ -174,7 +153,7 @@ function MobileCard({ c, selected, onSelect }) {
           </span>
         </div>
         <div className="text-right flex items-center gap-2">
-          <DeadlineCell c={c} />
+          <TenderDeadlines bid={c} />
           <Icon name="chevron-right" className="h-4 w-4 text-slate-300" />
         </div>
       </div>
@@ -272,7 +251,8 @@ export default function BiddingTable({ rows }) {
               <th className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Objeto de contratación</th>
               <th className="w-[124px] px-3 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">Valor est.</th>
               <th className="w-[130px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Estado</th>
-              <th className="w-[100px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Plazo</th>
+              <th className="w-[190px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Consultas y ofertas</th>
+              <th className="w-[120px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Bases</th>
               <th className="w-[52px] px-3 py-2.5"></th>
             </tr>
           </thead>
@@ -296,7 +276,7 @@ export default function BiddingTable({ rows }) {
               ))
             ) : (
               <tr>
-                <td colSpan={8} className="px-6 py-14 text-center">
+                <td colSpan={9} className="px-6 py-14 text-center">
                   <div className="mx-auto flex max-w-xs flex-col items-center">
                     <span className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-400">
                       <Icon name="search" className="h-5 w-5" />

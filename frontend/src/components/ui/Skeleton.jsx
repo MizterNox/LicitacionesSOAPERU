@@ -48,6 +48,7 @@ export function TableRowSkeleton() {
           <Skeleton className="h-3 w-12" />
         </div>
       </td>
+      <td className="px-3 py-3"><Skeleton className="h-4 w-20 rounded" /></td>
       <td className="px-3 py-3 text-right">
         <Skeleton className="h-6 w-6 rounded" />
       </td>
