@@ -15,6 +15,11 @@ test('real API applies identical filters to the list, unpaged summary, monthly s
     for(let i=0;i<100;i++) {assert.equal(child.exitCode,null);try{if((await fetch(base+'/api/v1/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,40));}
     const filter='tipo=Bienes&classification_ti=TI';
     const snapshot=await json('/api/licitaciones?'+filter+'&limit=1&include_summary=true');
+    assert.equal(snapshot.summary.coverage.indexed_records,18);
+    assert.equal(snapshot.summary.coverage.matching_records,snapshot.summary.total_convocatorias);
+    assert.ok(snapshot.summary.coverage.api_read_at);
+    const updated=await json('/api/licitaciones?sort=updated&include_summary=true&limit=1000');
+    assert.equal(updated.summary.coverage.indexed_records,updated.convocatorias.length);
     const summary=await json('/api/v1/metrics/summary?'+filter+'&limit=1&offset=999');
     const full=await json('/api/licitaciones?'+filter+'&limit=1000');
     assert.equal(snapshot.convocatorias.length,1);assert.ok(full.length>1);

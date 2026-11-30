@@ -1,3 +1,4 @@
+import {ProcessFreshness,ParticipationGuide,ParticipationLink} from '../components/dashboard/ProcessContext.jsx'
 import {TenderDeadlines,BasesAccess} from '../components/dashboard/TenderAccess.jsx'
 import {basesDocuments,documentFormat,officialDocumentUrl,SEACE_SEARCH} from '../lib/tenderPresentation.js'
 import {AssessmentDetails} from '../components/dashboard/Assessment.jsx'
@@ -201,7 +202,7 @@ export default function TenderDetailView() {
           </div>
         </div>
 
-        <div className="border-t border-slate-100 px-5 py-3"><BasesAccess bid={bid}/></div>
+        <div className="space-y-3 border-t border-slate-100 px-5 py-3"><ProcessFreshness bid={bid}/><BasesAccess bid={bid}/><button type="button" onClick={()=>setActiveTab('participacion')} className="btn-secondary text-xs">Ver cómo participar</button></div>
 
         {/* Pestañas de Navegación del Detalle */}
         <div className="flex border-t border-slate-200 bg-slate-50 px-4 md:px-6 overflow-x-auto scroll-thin">
@@ -209,6 +210,7 @@ export default function TenderDetailView() {
             { id: 'resumen', label: 'Resumen y clasificación', icon: 'sparkles' },
             { id: 'items', label: `Requerimientos e Ítems (${bid.items?.length || 0})`, icon: 'box' },
             { id: 'cronograma', label: 'Cronograma & Plazos', icon: 'clock' },
+            { id: 'participacion', label: 'Cómo participar', icon: 'gavel' },
             { id: 'documentos', label: `Documentos Oficiales (${bid.documentos?.length || 0})`, icon: 'file-text' },
             ...(isAdmin ? [{ id: 'tecnico', label: 'Ficha Técnica OCDS', icon: 'code' }] : []),
           ].map((tab) => (
@@ -231,6 +233,7 @@ export default function TenderDetailView() {
       {/* Contenido de las Pestañas */}
       <section className="space-y-4">
         <AssessmentDetails bid={bid}/>
+        {activeTab==='participacion'&&<ParticipationGuide bid={bid}/>}
         {/* Pestaña 1: Resumen y clasificación */}
         {activeTab === 'resumen' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -469,14 +472,7 @@ export default function TenderDetailView() {
           >
             <Icon name="download" className="h-4 w-4" /> {bases.length?`Ver bases oficiales · ${documentFormat(bases[0])}`:'Buscar bases en SEACE'}
           </a>
-          <a
-            href="https://prodapp2.seace.gob.pe/seacebus-uiwd-pub/buscadorConvocatorias/buscadorConvocatorias.xhtml"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary h-9 px-4 text-xs flex items-center gap-1.5 shadow-sm"
-          >
-            <Icon name="gavel" className="h-4 w-4" /> Postular en SEACE
-          </a>
+          <div className="max-w-sm space-y-1"><ParticipationLink bid={bid} className="btn-secondary h-auto px-3 py-2 text-xs text-center"/><p className="text-[10px] text-slate-500">Abre accesos oficiales generales, no la ficha individual. Consulta la pestaña Cómo participar.</p></div>
         </div>
       </footer>
     </div>

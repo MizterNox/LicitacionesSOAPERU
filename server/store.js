@@ -1,3 +1,4 @@
+import {compareFreshness,freshnessFor} from '../shared/freshness.js';
 import {matchesClosing,closingTime,closingSummary,scheduleFor} from '../shared/schedule.js';
 /**
  * Almacén en memoria (in-memory DB) y lógica de consulta, métricas, autenticación y exportación
@@ -171,9 +172,7 @@ export function filterAndSortTenders(allTenders, params = {}, {paginate=true,now
       const left=closingTime(a,params.cierre_tipo||'ofertas'),right=closingTime(b,params.cierre_tipo||'ofertas');
       return (Number.isFinite(left)?left:Infinity)-(Number.isFinite(right)?right:Infinity)||String(a.ocid||'').localeCompare(String(b.ocid||''));
     }
-    if (sortMode === 'date') {
-      return String(b.fecha_publicacion || '').localeCompare(String(a.fecha_publicacion || ''));
-    }
+    if (sortMode === 'date'||sortMode==='updated') return compareFreshness(a,b,sortMode);
     if (sortMode === 'match') {
       return (b.relevance_score || 0) - (a.relevance_score || 0) || String(b.fecha_publicacion||'').localeCompare(String(a.fecha_publicacion||''));
     }
@@ -408,7 +407,7 @@ export function generateCsvBuffer(rows) {
   const headers = [
     'OCID', 'Código SEACE', 'Entidad', 'Región', 'Objeto', 'Rubro',
     'Tipo Objeto', 'Tipo Proceso', 'Estado', 'Monto Estimado (PEN)',
-    'Fecha Publicación', 'Convocatoria inicio informada', 'Convocatoria fin informada', 'Consultas inicio', 'Consultas cierre', 'Ofertas cierre confirmado', 'Afinidad TI (0-100)', 'Línea SOAPERU', 'Modalidad menor confirmada', 'Clasificación TI', 'Monto dentro de 8 UIT', 'Año UIT',
+    'Fecha Publicación', 'Publicación con precisión de fuente', 'Actualización OECE', 'Consulta registrada en LicitLens (carga de versión)', 'Convocatoria inicio informada', 'Convocatoria fin informada', 'Consultas inicio', 'Consultas cierre', 'Ofertas cierre confirmado', 'Afinidad TI (0-100)', 'Línea SOAPERU', 'Modalidad menor confirmada', 'Clasificación TI', 'Monto dentro de 8 UIT', 'Año UIT',
   ];
   const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
   const lines = [headers.map(esc).join(';')];
@@ -417,7 +416,7 @@ export function generateCsvBuffer(rows) {
       [
         r.ocid, r.codigo_seace, r.entidad, r.region, r.objeto, r.rubro,
         r.tipo_objeto, r.tipo_proceso, r.estado, r.valor_estimado,
-        r.fecha_publicacion, scheduleFor(r).convocatoria.start, scheduleFor(r).convocatoria.end, scheduleFor(r).consultas.start, scheduleFor(r).consultas.end, scheduleFor(r).ofertas.end, r.relevance_score, r.primary_tag,
+        r.fecha_publicacion, freshnessFor(r).published, freshnessFor(r).updated, freshnessFor(r).observed, scheduleFor(r).convocatoria.start, scheduleFor(r).convocatoria.end, scheduleFor(r).consultas.start, scheduleFor(r).consultas.end, scheduleFor(r).ofertas.end, r.relevance_score, r.primary_tag,
         r.es_menor_cuantia ? 'Sí' : 'No confirmado',r.classification_ti||'POR_REVISAR',r.is_below_8_uit==null?'Desconocido':r.is_below_8_uit?'Sí':'No',r.uit_year,
       ]
         .map(esc)
@@ -440,6 +439,9 @@ export function generateXlsxBuffer(rows) {
     Estado: r.estado,
     'Monto Estimado (PEN)': r.valor_estimado,
     'Fecha Publicación': r.fecha_publicacion,
+    'Publicación con precisión de fuente':freshnessFor(r).published,
+    'Actualización OECE':freshnessFor(r).updated,
+    'Consulta registrada en LicitLens (carga de versión)':freshnessFor(r).observed,
     'Convocatoria inicio informada':scheduleFor(r).convocatoria.start,
     'Convocatoria fin informada':scheduleFor(r).convocatoria.end,
     'Consultas inicio':scheduleFor(r).consultas.start,

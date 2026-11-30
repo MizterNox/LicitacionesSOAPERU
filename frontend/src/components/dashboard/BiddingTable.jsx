@@ -1,3 +1,4 @@
+import {ProcessFreshness} from './ProcessContext.jsx'
 import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
 import {ClassificationBadge} from './Assessment.jsx'
 // Data table de convocatorias — conectada dinámicamente con PostgreSQL vía la API Express.
@@ -33,6 +34,7 @@ function DesktopRow({ c, selected, onSelect }) {
             </span>
           )}
         </div>
+        <ProcessFreshness bid={c} compact/>
       </td>
       <td className="px-3 py-3">
         <div className="max-w-[170px] truncate text-[13px] font-semibold text-slate-700">{c.entidad}</div>
@@ -112,6 +114,7 @@ function MobileCard({ c, selected, onSelect }) {
         <StatusBadge estado={c.estado} />
       </div>
 
+      <ProcessFreshness bid={c} compact/>
       {/* Entidad y Región */}
       <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
         <span className="font-semibold text-slate-700 truncate max-w-[210px]">{c.entidad}</span>
@@ -182,7 +185,8 @@ export default function BiddingTable({ rows }) {
               className="field h-8 w-auto appearance-none rounded-lg pr-7 text-xs"
               title="Ordenar resultados"
             >
-              <option value="date">Más recientes</option>
+              <option value="date">Publicación más reciente</option>
+              <option value="updated">Actualización OECE más reciente</option>
               <option value="match">Afinidad TI</option>
               <option value="value">Valor estimado</option>
               <option value="deadline">Cierre más próximo (tipo elegido)</option>
@@ -193,6 +197,11 @@ export default function BiddingTable({ rows }) {
         </div>
       </div>
 
+      <div className="space-y-1 border-t border-slate-100 bg-sky-50/50 px-4 py-3 text-xs text-slate-700" aria-label="Alcance de la búsqueda">
+        <p>{state.sort==='updated'?'Orden: última actualización en OECE.':state.sort==='date'?'Orden: publicación más reciente.':'Orden aplicado al conjunto guardado.'} Se ordenan los registros guardados en LicitLens; no todos los publicados por OECE.</p>
+        <p>{state.metrics?.coverage?.indexed_records??state.metrics?.diagnostics?.total_guardados??0} registros indexados · {totalCount} coincidencias con los filtros.</p>
+        {state.metrics?.coverage?.cycle&&<p>Recorrido de extracción: {state.metrics.coverage.cycle.start} a {state.metrics.coverage.cycle.end} · {state.metrics.coverage.cycle.complete?'recorrido finalizado':'extracción parcial; existe avance por continuar'}. Su cobertura se limita a ese recorrido.</p>}
+      </div>
       {!state.isLoading&&rows.length===0&&<div className="border-t border-slate-100 bg-amber-50 p-4 text-xs text-amber-900" role="status">
         {state.filters.soloRelevantesTI&&state.metrics?.diagnostics?.ti_identificados===0&&<p>En los datos guardados no hay procesos identificados como TI. Cero puntos no convierte automáticamente un proceso en No TI; puede estar Por revisar.</p>}
         {state.filters.soloMenores&&state.metrics?.diagnostics?.menores_confirmados===0&&<p>No hay modalidades menores confirmadas en los datos guardados. Un monto bajo por sí solo no cumple este filtro.</p>}

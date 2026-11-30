@@ -1,3 +1,4 @@
+import {ProcessFreshness,ParticipationGuide} from './ProcessContext.jsx'
 import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
 import {AssessmentDetails} from './Assessment.jsx'
 // Panel lateral de Vista Rápida — resumen ejecutivo que enlaza a la ficha completa (/licitaciones/:ocid).
@@ -87,6 +88,8 @@ export default function DetailPanel({ bid }) {
 
       {/* Cuerpo compacto */}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin space-y-4 p-5">
+        <ProcessFreshness bid={bid}/>
+        <ParticipationGuide bid={bid} compact/>
         <AssessmentDetails bid={bid}/>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
           <Meta
@@ -151,7 +154,7 @@ export default function DetailPanel({ bid }) {
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary justify-center px-3"
-          title="Abrir buscador oficial del SEACE"
+          title="Abrir buscador público general del SEACE; no es la ficha individual"
         >
           <Icon name="gavel" className="h-4 w-4" /> SEACE
         </a>

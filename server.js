@@ -412,7 +412,8 @@ app.get('/api/licitaciones', (req, res) => {
 });
 
 function summaryFor(rows,now=new Date()) {
-  return {...computeMetricsSummary(rows,now),diagnostics:{
+  const progress=store.collector?.progress;
+  return {...computeMetricsSummary(rows,now),coverage:{indexed_records:store.tenders.length,matching_records:rows.length,api_read_at:now.toISOString(),cycle:progress?{start:progress.startDate,end:progress.endDate,complete:progress.complete}:null},diagnostics:{
     total_guardados:store.tenders.length,
     plazos:closingSummary(store.tenders,now),
     ti_identificados:store.tenders.filter(t=>t.classification_ti==='TI').length,

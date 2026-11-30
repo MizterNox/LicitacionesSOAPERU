@@ -185,6 +185,8 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 
 ## Alcance real y pendientes
 
+Las fases 3 y 4 de mejora documental añaden orden por publicación o actualización OECE, fechas diferenciadas y alcance de la búsqueda visible. La ficha incluye **Cómo participar**, modalidad, siguiente comprobación, lista de preparación y accesos oficiales generales. Consulta [criterios de actualidad y participación](docs/participation-freshness.md). No se registra una participación ni se envían ofertas desde LicitLens.
+
 Cronogramas y filtros de cierres: la ficha y la vista rápida conservan inicio y fin de convocatoria informados en el JSON de OECE, aunque coincidan, y los separan del periodo de consultas y del cierre confirmado de ofertas. Coincidencia de fechas no significa “cierra hoy”. El aviso “Cierra hoy” se limita a consultas u ofertas cuyo cierre esté confirmado y aún no haya vencido, según hora de Perú. Una fecha sin hora se muestra como tal.
 
 Los controles **Qué cierre buscar** (Ofertas/Consultas) y **Cuándo cierra** permiten cualquier plazo, hoy, próximas 48 horas, próximos siete días o sin plazo confirmado. Los intervalos futuros excluyen fechas vencidas y estados terminales; 48 horas significa una ventana móvil desde la hora de consulta. “Cualquier plazo” incluye fechas desconocidas. El orden “Cierre más próximo” usa el tipo elegido. Tabla, métricas, búsquedas guardadas y exportaciones comparten estas reglas. Los filtros antiguos sin tipo explícito siguen refiriéndose a ofertas; `plazo=30d` se conserva por compatibilidad. Los correos siguen sin implementar.
