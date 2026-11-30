@@ -23,11 +23,11 @@ export function StatusBadge({ estado }) {
   return (
     <span
       title={display.description}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+      className={`inline-flex items-center max-w-full gap-1.5 whitespace-normal rounded-full px-2 py-0.5 text-[11px] font-semibold ${
         vig ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
       }`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${vig ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${vig ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
       {display.label}
     </span>
   )
@@ -92,7 +92,7 @@ export function SoaPeruTagBadge({ tag, className = '' }) {
   const info = SOAPERU_TAG_INFO[tag] || { label: tag, color: 'bg-slate-100 text-slate-600 ring-slate-400/20' }
   return (
     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-extrabold ring-1 ring-inset ${info.color} ${className}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-80" />
       {info.label}
     </span>
   )
@@ -131,7 +131,7 @@ export function RubroBadge({ rubro, className = '' }) {
   const style = RUBRO_STYLES[rubro] || 'bg-brand-50 text-brand-700 ring-brand-500/20'
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${style} ${className}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70"></span>
       {rubro}
     </span>
   )

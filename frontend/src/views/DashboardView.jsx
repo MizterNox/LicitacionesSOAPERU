@@ -3,6 +3,7 @@
 import { useApp } from '../store/AppState.jsx'
 import { useSelectedConvocatoria, useVisibleConvocatorias } from '../store/selectors.js'
 import { Icon } from '../components/ui/Icon.jsx'
+import SearchBar from '../components/search/SearchBar.jsx'
 import KpiRow from '../components/dashboard/KpiRow.jsx'
 import FilterBar from '../components/dashboard/FilterBar.jsx'
 import BiddingTable from '../components/dashboard/BiddingTable.jsx'
@@ -14,8 +15,8 @@ export default function DashboardView() {
   const selected = useSelectedConvocatoria()
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="mx-auto max-w-[1560px] min-w-0 flex-1 space-y-4 p-4 md:space-y-5 md:p-6">
+    <div className="flex min-h-full items-start">
+      <div className="dashboard-main mx-auto max-w-[1560px] min-w-0 flex-1 space-y-4 p-4 md:space-y-5 md:p-6">
         {state.error && (
           <div
             role="alert"
@@ -42,6 +43,7 @@ export default function DashboardView() {
             </button>
           </div>
         )}
+        <section aria-label="Buscar oportunidades" className="space-y-2"><h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">Encuentra tu próxima oportunidad</h2><p className="text-xs leading-relaxed text-slate-600 sm:text-sm">Busca por servicio, entidad, código o palabra clave.</p><SearchBar showSubmit className="dashboard-search"/></section>
         <KpiRow />
         <FilterBar />
         <BiddingTable rows={rows} />
@@ -50,10 +52,10 @@ export default function DashboardView() {
       {selected && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] xl:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] 2xl:hidden"
             onClick={() => dispatch({ type: 'CLOSE_DETAIL' })}
           />
-          <DetailPanel bid={selected} />
+          <DetailPanel key={selected.id} bid={selected} />
         </>
       )}
     </div>

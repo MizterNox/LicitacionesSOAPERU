@@ -14,6 +14,7 @@ export default function Topbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const isDashboard = ['/','/dashboard','/buscador'].includes(location.pathname)
 
   const getPageTitle = () => {
     const p = location.pathname
@@ -60,7 +61,7 @@ export default function Topbar() {
         <Icon name="menu" className="h-5 w-5" />
       </button>
 
-      <div className="min-w-0 leading-tight">
+      <div className="min-w-0 flex-1 leading-tight">
         <h1 className="truncate text-[14px] font-bold text-slate-900">{getPageTitle()}</h1>
         {isAdmin ? (
           <button
@@ -72,30 +73,30 @@ export default function Topbar() {
             <span className="relative flex h-1.5 w-1.5">
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-slate-400"></span>
             </span>
-            <span>{syncLabel}</span>
+            <span className="truncate">{syncLabel}</span>
           </button>
         ) : (
           <p className="mt-px hidden items-center gap-1.5 text-[11px] text-slate-500 sm:flex">
             <span className="relative flex h-1.5 w-1.5">
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-slate-400"></span>
             </span>
-            <span>{syncLabel}</span>
+            <span className="truncate">{syncLabel}</span>
           </p>
         )}
       </div>
 
       {/* Buscador global */}
-      <SearchBar className="mx-auto hidden md:block" />
+      {!isDashboard&&<SearchBar className="mx-auto hidden min-w-0 flex-1 md:block" />}
 
-      <div className="ml-auto flex items-center gap-1 md:ml-0">
-        <button
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {!isDashboard&&<button
           onClick={() => setMobileSearchOpen(true)}
           className="icon-btn md:hidden"
           title="Buscar"
           aria-label="Buscar"
         >
           <Icon name="search" className="h-5 w-5" />
-        </button>
+        </button>}
 
         {user ? (
           <div className="relative">

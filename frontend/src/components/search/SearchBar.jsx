@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import { tendersApi } from '../../lib/api.js'
 import { useDebounce } from '../../hooks/useDebounce.js'
 import { Icon } from '../ui/Icon.jsx'
 
-export default function SearchBar({ className = '' }) {
+export default function SearchBar({ className = '', showSubmit = false }) {
   const { state, dispatch } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
@@ -14,6 +14,7 @@ export default function SearchBar({ className = '' }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
+  const listId = useId()
   const inputRef = useRef(null)
   const containerRef = useRef(null)
 
@@ -27,7 +28,7 @@ export default function SearchBar({ className = '' }) {
   // Atajo global Ctrl+K / Cmd+K para enfocar el buscador
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (inputRef.current?.getClientRects().length && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         inputRef.current?.focus()
         inputRef.current?.select()
@@ -108,6 +109,7 @@ export default function SearchBar({ className = '' }) {
   }
 
   const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {setIsOpen(false);return}
     if (!isOpen || suggestions.length === 0) {
       if (e.key === 'Enter') {
         commitSearch(inputValue)
@@ -134,14 +136,20 @@ export default function SearchBar({ className = '' }) {
   }
 
   return (
-    <div ref={containerRef} className={`relative w-full max-w-xl ${className}`}>
-      <div className="relative">
+    <div ref={containerRef} className={`relative w-full min-w-0 ${showSubmit?'flex gap-2':'max-w-xl'} ${className}`}>
+      <div className="relative min-w-0 flex-1">
         <Icon
           name="search"
           className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
         />
         <input
           ref={inputRef}
+          aria-label="Buscar convocatorias"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen&&suggestions.length>0}
+          aria-controls={isOpen&&suggestions.length>0?listId:undefined}
+          aria-activedescendant={isOpen&&activeIndex>=0?`${listId}-${activeIndex}`:undefined}
           type="text"
           value={inputValue}
           onChange={(e) => {
@@ -151,7 +159,7 @@ export default function SearchBar({ className = '' }) {
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Buscar entidad, objeto, código SEACE o palabras clave..."
-          className="field h-10 w-full rounded-full bg-slate-50 pl-10 pr-20 text-xs transition-all focus:bg-white focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
+          className="field h-11 w-full rounded-xl bg-slate-50 pl-10 pr-20 text-xs transition-all focus:bg-white focus:ring-2 focus:ring-brand-500/20 sm:text-sm"
         />
 
         <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
@@ -167,8 +175,8 @@ export default function SearchBar({ className = '' }) {
                 commitSearch('')
                 inputRef.current?.focus()
               }}
-              className="grid h-5 w-5 place-items-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-              title="Borrar búsqueda"
+              className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+              title="Borrar búsqueda" aria-label="Borrar búsqueda"
             >
               <Icon name="x" className="h-3 w-3" />
             </button>
@@ -180,15 +188,16 @@ export default function SearchBar({ className = '' }) {
         </div>
       </div>
 
+      {showSubmit&&<button type="button" onClick={()=>commitSearch(inputValue)} className="btn-primary shrink-0">Buscar</button>}
       {/* Menú flotante de sugerencias */}
       {isOpen && suggestions.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-100">
-          <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+          <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] font-semibold text-slate-500 flex flex-wrap items-center justify-between gap-1">
             <span>Sugerencias de búsqueda inteligente</span>
             <span className="text-[10px] font-normal text-slate-400">↑↓ para navegar · Enter para elegir</span>
           </div>
 
-          <ul className="max-h-80 overflow-y-auto py-1 scroll-thin">
+          <ul id={listId} role="listbox" aria-label="Sugerencias" className="max-h-[60dvh] overflow-y-auto py-1 scroll-thin">
             {suggestions.map((sugg, idx) => {
               const isSelected = idx === activeIndex
               const isRubro = sugg.tipo === 'rubro'
@@ -196,6 +205,7 @@ export default function SearchBar({ className = '' }) {
               return (
                 <li
                   key={`${sugg.tipo}-${sugg.texto}-${idx}`}
+                  id={`${listId}-${idx}`} role="option" aria-selected={isSelected}
                   onClick={() => handleSelectSuggestion(sugg)}
                   className={`flex cursor-pointer items-center gap-3 px-3.5 py-2.5 text-xs transition-colors ${
                     isSelected ? 'bg-brand-50 text-brand-900 font-medium' : 'text-slate-700 hover:bg-slate-50'

@@ -13,7 +13,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
       if (state.mobileNavOpen) dispatch({ type: 'CLOSE_MOBILE_NAV' })
       else if (state.selectedId != null) dispatch({ type: 'CLOSE_DETAIL' })
     }

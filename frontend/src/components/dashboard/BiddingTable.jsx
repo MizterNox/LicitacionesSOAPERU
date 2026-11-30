@@ -1,315 +1,34 @@
-import {ProcessFreshness} from './ProcessContext.jsx'
-import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
+import {useEffect,useRef,useState} from 'react'
+import {useApp} from '../../store/AppState.jsx'
 import {ClassificationBadge} from './Assessment.jsx'
-// Data table de convocatorias — conectada dinámicamente con PostgreSQL vía la API Express.
-// Responsive: Modo tarjetas táctiles en dispositivos móviles (< md) y tabla densa en escritorio (>= md).
-
-import { useApp } from '../../store/AppState.jsx'
-import { Icon } from '../ui/Icon.jsx'
-import { ScoreCell, ScoreRing, TypeBadge, StatusBadge, TipoObjetoBadge, RubroBadge, SoaPeruTagBadge } from './badges.jsx'
-import { ExportMenu } from './ExportMenu.jsx'
-import { fmtPEN } from '../../utils/format.js'
-import { TableRowSkeleton, MobileCardSkeleton } from '../ui/Skeleton.jsx'
-
-/** Fila para vista de escritorio */
-function DesktopRow({ c, selected, onSelect }) {
-  return (
-    <tr
-      onClick={onSelect}
-      className={`group cursor-pointer border-b border-slate-100 transition-colors last:border-0 ${
-        selected ? 'bg-brand-50/60' : 'hover:bg-slate-50/80'
-      }`}
-    >
-      <td className="px-4 py-3">
-        <ScoreCell p={c.relevance_score ?? c.match_score ?? 0} primaryTag={c.primary_tag} />
-      </td>
-      <td className="px-3 py-3">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-mono text-xs font-bold tracking-tight text-slate-700">{c.codigo_seace}</span>
-          <TypeBadge tipo={c.tipo_proceso} />
-          {c.primary_tag && <SoaPeruTagBadge tag={c.primary_tag} />}
-          {(c.is_minor_contract || c.es_menor_cuantia) && (
-            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200" title="Contratación Menor a 8 UIT">
-              <Icon name="zap" className="h-2.5 w-2.5 text-emerald-600" /> ≤ 8 UIT
-            </span>
-          )}
-        </div>
-        <ProcessFreshness bid={c} compact/>
-      </td>
-      <td className="px-3 py-3">
-        <div className="max-w-[170px] truncate text-[13px] font-semibold text-slate-700">{c.entidad}</div>
-        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
-          <Icon name="map-pin" className="h-3 w-3" />
-          {c.region}
-        </div>
-      </td>
-      <td className="px-3 py-3">
-        <p className="line-clamp-2 max-w-[420px] text-[13px] leading-snug text-slate-700">{c.objeto}</p>
-        <ClassificationBadge value={c.classification_ti}/>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <TipoObjetoBadge tipo={c.tipo_objeto} />
-          {c.rubro && <RubroBadge rubro={c.rubro} />}
-          {c.matched_keywords && c.matched_keywords.slice(0, 2).map((kw) => (
-            <span key={kw} className="rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 border border-indigo-200">
-              #{kw}
-            </span>
-          ))}
-          {c.cui && (
-            <span className="font-mono text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-              CUI {c.cui}
-            </span>
-          )}
-          {c.items && c.items.length > 0 && (
-            <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-              {c.items.length} {c.items.length === 1 ? 'ítem' : 'ítems'}
-            </span>
-          )}
-        </div>
-      </td>
-      <td className="px-3 py-3 text-right">
-        {c.valor_estimado != null ? (
-          <span className="text-[13px] font-bold tabular-nums text-slate-800">{fmtPEN(c.valor_estimado)}</span>
-        ) : (
-          <span className="text-xs text-slate-400">N/D</span>
-        )}
-      </td>
-      <td className="px-3 py-3">
-        <StatusBadge estado={c.estado} />
-      </td>
-      <td className="px-3 py-3">
-        <TenderDeadlines bid={c} />
-      </td>
-      <td className="px-3 py-3"><BasesAccess bid={c}/></td>
-      <td className="px-3 py-3 text-right">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 opacity-0 transition-opacity group-hover:opacity-100">
-          <Icon name="chevron-right" className="h-4 w-4" />
-        </span>
-      </td>
-    </tr>
-  )
+import {StatusBadge,ScoreRing,TipoObjetoBadge} from './badges.jsx'
+import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
+import {ProcessFreshness} from './ProcessContext.jsx'
+import {ExportMenu} from './ExportMenu.jsx'
+import {fmtPEN} from '../../utils/format.js'
+const PAGE_SIZE=20
+function Opportunity({bid}) {
+  return <div className="min-w-0 space-y-1.5"><p className="break-words font-mono text-[11px] font-semibold text-brand-700">{bid.codigo_seace}</p><p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900" title={bid.objeto}>{bid.objeto}</p><p className="line-clamp-1 text-xs text-slate-600" title={bid.entidad}>{bid.entidad}{bid.region?` · ${bid.region}`:''}</p><div className="flex flex-wrap items-center gap-2"><TipoObjetoBadge tipo={bid.tipo_objeto}/><ClassificationBadge value={bid.classification_ti}/>{bid.is_minor_contract&&<span className="chip bg-emerald-50 text-emerald-800">Menor confirmado</span>}</div></div>
 }
-
-/** Tarjeta optimizada para pantallas móviles (< md) */
-function MobileCard({ c, selected, onSelect }) {
-  return (
-    <article
-      onClick={onSelect}
-      className={`p-3.5 transition-all cursor-pointer active:scale-[0.99] border-b border-slate-100 last:border-0 ${
-        selected ? 'bg-brand-50/70 ring-1 ring-inset ring-brand-500/20' : 'hover:bg-slate-50/80'
-      }`}
-    >
-      {/* Cabecera: Score + Código + Tipo + Estado */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-          <ScoreRing p={c.relevance_score ?? c.match_score ?? 0} primaryTag={c.primary_tag} className="h-7 w-7 flex-shrink-0" />
-          <span className="font-mono text-xs font-bold text-slate-800 truncate">{c.codigo_seace}</span>
-          <TypeBadge tipo={c.tipo_proceso} />
-          {c.primary_tag && <SoaPeruTagBadge tag={c.primary_tag} />}
-          {(c.is_minor_contract || c.es_menor_cuantia) && (
-            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-              <Icon name="zap" className="h-2.5 w-2.5 text-emerald-600" /> ≤ 8 UIT
-            </span>
-          )}
-        </div>
-        <StatusBadge estado={c.estado} />
-      </div>
-
-      <ProcessFreshness bid={c} compact/>
-      {/* Entidad y Región */}
-      <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-        <span className="font-semibold text-slate-700 truncate max-w-[210px]">{c.entidad}</span>
-        <span className="flex items-center gap-1 text-[11px] text-slate-400 flex-shrink-0">
-          <Icon name="map-pin" className="h-3 w-3" />
-          {c.region}
-        </span>
-      </div>
-
-      {/* Objeto de contratación */}
-      <p className="mt-1.5 text-xs text-slate-700 leading-snug line-clamp-2">
-        {c.objeto}
-      </p>
-      <ClassificationBadge value={c.classification_ti}/>
-
-      {/* Badges de Rubro IA y Tipo */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <TipoObjetoBadge tipo={c.tipo_objeto} />
-        {c.rubro && <RubroBadge rubro={c.rubro} />}
-        {c.cui && (
-          <span className="font-mono text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-            CUI {c.cui}
-          </span>
-        )}
-        {c.items && c.items.length > 0 && (
-          <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-            {c.items.length} {c.items.length === 1 ? 'ítem' : 'ítems'}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-2"><BasesAccess bid={c}/></div>
-      {/* Fila inferior: Valor y Plazo */}
-      <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
-        <div>
-          <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight">Valor est.</span>
-          <span className="font-bold text-slate-900 tabular-nums">
-            {c.valor_estimado != null ? fmtPEN(c.valor_estimado) : 'N/D'}
-          </span>
-        </div>
-        <div className="text-right flex items-center gap-2">
-          <TenderDeadlines bid={c} />
-          <Icon name="chevron-right" className="h-4 w-4 text-slate-300" />
-        </div>
-      </div>
-    </article>
-  )
-}
-
-export default function BiddingTable({ rows }) {
-  const { state, dispatch } = useApp()
-  const totalCount = state.metrics?.total_convocatorias ?? state.convocatorias?.length ?? 0
-
-  return (
-    <section className="card overflow-hidden" aria-label="Resultados de convocatorias">
-      {/* Toolbar superior */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3">
-        <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-slate-500">
-          <span className="font-bold text-slate-900">Resultados</span>
-          <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-700">{rows.length}</span>
-          <span className="hidden sm:inline">convocatorias disponibles</span>
-        </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <div className="relative">
-            <select
-              value={state.sort}
-              onChange={(e) => dispatch({ type: 'SET_SORT', sort: e.target.value })}
-              className="field h-8 w-auto appearance-none rounded-lg pr-7 text-xs"
-              title="Ordenar resultados"
-            >
-              <option value="date">Publicación más reciente</option>
-              <option value="updated">Actualización OECE más reciente</option>
-              <option value="match">Afinidad TI</option>
-              <option value="value">Valor estimado</option>
-              <option value="deadline">Cierre más próximo (tipo elegido)</option>
-            </select>
-            <Icon name="chevron-down" className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          </div>
-          <ExportMenu />
-        </div>
-      </div>
-
-      <div className="space-y-1 border-t border-slate-100 bg-sky-50/50 px-4 py-3 text-xs text-slate-700" aria-label="Alcance de la búsqueda">
-        <p>{state.sort==='updated'?'Orden: última actualización en OECE.':state.sort==='date'?'Orden: publicación más reciente.':'Orden aplicado al conjunto guardado.'} Se ordenan los registros guardados en LicitLens; no todos los publicados por OECE.</p>
-        <p>{state.metrics?.coverage?.indexed_records??state.metrics?.diagnostics?.total_guardados??0} registros indexados · {totalCount} coincidencias con los filtros.</p>
-        {state.metrics?.coverage?.cycle&&<p>Recorrido de extracción: {state.metrics.coverage.cycle.start} a {state.metrics.coverage.cycle.end} · {state.metrics.coverage.cycle.complete?'recorrido finalizado':'extracción parcial; existe avance por continuar'}. Su cobertura se limita a ese recorrido.</p>}
-      </div>
-      {!state.isLoading&&rows.length===0&&<div className="border-t border-slate-100 bg-amber-50 p-4 text-xs text-amber-900" role="status">
-        {state.filters.soloRelevantesTI&&state.metrics?.diagnostics?.ti_identificados===0&&<p>En los datos guardados no hay procesos identificados como TI. Cero puntos no convierte automáticamente un proceso en No TI; puede estar Por revisar.</p>}
-        {state.filters.soloMenores&&state.metrics?.diagnostics?.menores_confirmados===0&&<p>No hay modalidades menores confirmadas en los datos guardados. Un monto bajo por sí solo no cumple este filtro.</p>}
-        {state.filters.soloMenores&&state.metrics?.diagnostics?.montos_bajo_8_uit===0&&<p>Tampoco hay montos conocidos dentro de 8 UIT del año correspondiente.</p>}
-        <p>Revisa los filtros combinados o restablécelos para consultar todos los estados.</p>
-      </div>}
-
-      {/* Vista Móvil: Tarjetas táctiles (< md) */}
-      <div className="md:hidden">
-        {state.isLoading ? (
-          <div className="divide-y divide-slate-100">
-            <MobileCardSkeleton />
-            <MobileCardSkeleton />
-            <MobileCardSkeleton />
-            <MobileCardSkeleton />
-          </div>
-        ) : rows.length ? (
-          <div className="divide-y divide-slate-100">
-            {rows.map((c) => (
-              <MobileCard
-                key={c.id}
-                c={c}
-                selected={c.id === state.selectedId}
-                onSelect={() => dispatch({ type: 'SELECT_BID', id: c.id })}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="px-6 py-12 text-center">
-            <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-400">
-              <Icon name="search" className="h-5 w-5" />
-            </span>
-            <p className="mt-3 text-xs font-semibold text-slate-700">Sin resultados encontrados</p>
-            <button
-              onClick={() => dispatch({ type: 'CLEAR_FILTERS' })}
-              className="btn-ghost mt-2 h-7 px-2.5 text-xs"
-            >
-              Limpiar filtros
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Vista Desktop: Tabla completa densa (>= md) */}
-      <div className="hidden md:block overflow-x-auto scroll-thin">
-        <table className="w-full min-w-[860px] border-collapse text-left">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80">
-              <th className="w-[84px] px-4 py-2.5">
-                <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <Icon name="sparkles" className="h-3 w-3 text-brand-500" /> Afinidad TI
-                </span>
-              </th>
-              <th className="w-[190px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Convocatoria</th>
-              <th className="w-[190px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Entidad</th>
-              <th className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Objeto de contratación</th>
-              <th className="w-[124px] px-3 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">Valor est.</th>
-              <th className="w-[130px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Estado</th>
-              <th className="w-[190px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Consultas y ofertas</th>
-              <th className="w-[120px] px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Bases</th>
-              <th className="w-[52px] px-3 py-2.5"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.isLoading ? (
-              <>
-                <TableRowSkeleton />
-                <TableRowSkeleton />
-                <TableRowSkeleton />
-                <TableRowSkeleton />
-                <TableRowSkeleton />
-              </>
-            ) : rows.length ? (
-              rows.map((c) => (
-                <DesktopRow
-                  key={c.id}
-                  c={c}
-                  selected={c.id === state.selectedId}
-                  onSelect={() => dispatch({ type: 'SELECT_BID', id: c.id })}
-                />
-              ))
-            ) : (
-              <tr>
-                <td colSpan={9} className="px-6 py-14 text-center">
-                  <div className="mx-auto flex max-w-xs flex-col items-center">
-                    <span className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-400">
-                      <Icon name="search" className="h-5 w-5" />
-                    </span>
-                    <p className="mt-3 text-sm font-semibold text-slate-700">Sin resultados encontrados</p>
-                    <p className="mt-1 text-xs text-slate-400">Ninguna convocatoria coincide con los filtros seleccionados.</p>
-                    <button onClick={() => dispatch({ type: 'CLEAR_FILTERS' })} className="btn-ghost mt-3 h-8 px-3 text-xs">
-                      Limpiar filtros
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs text-slate-500">
-        <span>
-          Mostrando <span className="font-semibold text-slate-700">{rows.length}</span> de{' '}
-          <span className="font-semibold text-slate-700">{totalCount}</span> convocatorias
-        </span>
-      </div>
-    </section>
-  )
+function Amount({bid}) {return <span className="text-sm font-semibold tabular-nums text-slate-800">{bid.valor_estimado!=null?fmtPEN(bid.valor_estimado):'Monto sin informar'}</span>}
+export default function BiddingTable({rows}) {
+  const {state,dispatch}=useApp();const [page,setPage]=useState(0);const section=useRef(null)
+  useEffect(()=>setPage(0),[rows])
+  const total=state.metrics?.total_convocatorias??rows.length,coverage=state.metrics?.coverage
+  const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));const current=Math.min(page,pages-1)
+  const visible=rows.slice(current*PAGE_SIZE,(current+1)*PAGE_SIZE)
+  const select=bid=>dispatch({type:'SELECT_BID',id:bid.id})
+  const changePage=value=>{setPage(value);section.current?.scrollIntoView({block:'start'})}
+  return <section ref={section} className="card results-container" aria-label="Resultados de convocatorias" aria-busy={state.isLoading}>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3 sm:p-4">
+      <div><h2 className="text-base font-bold text-slate-900">Oportunidades <span className="ml-1 rounded-md bg-brand-50 px-2 py-0.5 text-sm text-brand-700">{state.isLoading?'…':total}</span></h2><p className="mt-1 text-xs text-slate-500">Selecciona un proceso para ver su ficha.</p></div>
+      <div className="results-tools flex min-w-0 flex-wrap items-center gap-2"><select aria-label="Ordenar resultados" value={state.sort} onChange={event=>dispatch({type:'SET_SORT',sort:event.target.value})} className="field min-w-0 flex-1 sm:w-auto sm:flex-none"><option value="date">Publicación más reciente</option><option value="updated">Actualización OECE más reciente</option><option value="match">Afinidad TI</option><option value="value">Valor estimado</option><option value="deadline">Cierre más próximo</option></select><ExportMenu/></div>
+    </div>
+    <details className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-600" aria-label="Alcance de la búsqueda"><summary className="cursor-pointer leading-relaxed">{coverage?.indexed_records??state.metrics?.diagnostics?.total_guardados??0} registros guardados · {coverage?.cycle&&!coverage.cycle.complete?'Recorrido parcial':'Cobertura acotada'} · Ver alcance</summary><div className="space-y-1 py-2"><p>Los resultados se ordenan dentro de los registros guardados; no representan todo lo publicado por OECE.</p>{coverage?.cycle&&<p>Recorrido: {coverage.cycle.start} a {coverage.cycle.end} · {coverage.cycle.complete?'finalizado':'pendiente de continuar'}.</p>}<p>Las fechas de publicación y actualización son diferentes. El tipo de cierre elegido se utiliza al ordenar por próximo cierre.</p></div></details>
+    {state.isLoading?<div role="status" className="space-y-3 p-5"><p className="text-sm text-slate-600">Actualizando oportunidades…</p>{[1,2,3].map(x=><div key={x} className="h-24 animate-pulse rounded-lg bg-slate-100"/>)}</div>:!rows.length?<div className="space-y-3 px-5 py-12 text-center"><h3 className="font-semibold text-slate-800">No encontramos coincidencias</h3><p className="text-sm text-slate-500">Prueba con menos filtros. Un plazo sin confirmar no se incluye entre los próximos cierres.</p>{state.filters.soloRelevantesTI&&state.metrics?.diagnostics?.ti_identificados===0&&<p className="text-xs text-slate-600">No hay procesos identificados como TI en los registros guardados. Un puntaje cero puede corresponder a un proceso por revisar.</p>}{state.filters.soloMenores&&state.metrics?.diagnostics?.menores_confirmados===0&&<p className="text-xs text-slate-600">No hay modalidades menores confirmadas en los registros guardados. Un monto bajo por sí solo no confirma esta modalidad.</p>}<button type="button" onClick={()=>dispatch({type:'CLEAR_FILTERS'})} className="btn-secondary">Restablecer búsqueda</button></div>:<>
+      <div className="results-table"><table className="w-full table-fixed text-left"><thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Proceso y entidad</th><th className="w-[76px] px-2 py-3">Afinidad</th><th className="w-[120px] px-2 py-3">Monto</th><th className="w-[130px] px-2 py-3">Estado</th><th className="w-[175px] px-2 py-3">Cierres</th><th className="w-[128px] px-3 py-3">Acciones</th></tr></thead><tbody>{visible.map(bid=><tr key={bid.id} onClick={()=>select(bid)} className={`cursor-pointer border-b border-slate-100 align-top last:border-0 hover:bg-brand-50/30 ${state.selectedId===bid.id?'bg-brand-50/60':''}`}><td className="px-4 py-4"><Opportunity bid={bid}/><ProcessFreshness bid={bid} compact/></td><td className="px-2 py-4"><ScoreRing p={bid.relevance_score??bid.match_score??0} primaryTag={bid.primary_tag} className="h-9 w-9"/></td><td className="px-2 py-4"><Amount bid={bid}/></td><td className="px-2 py-4"><StatusBadge estado={bid.estado}/></td><td className="px-2 py-4"><TenderDeadlines bid={bid}/></td><td className="space-y-2 px-3 py-3"><button type="button" className="btn-secondary w-full px-2 text-xs" onClick={event=>{event.stopPropagation();select(bid)}} aria-label={`Ver detalle: ${bid.codigo_seace}`}>Ver detalle</button><BasesAccess bid={bid}/></td></tr>)}</tbody></table></div>
+      <div className="results-cards divide-y divide-slate-100">{visible.map(bid=><article key={bid.id} className={`space-y-3 p-4 sm:p-5 ${state.selectedId===bid.id?'bg-brand-50/40':''}`}><div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge estado={bid.estado}/><div className="flex items-center gap-2 text-xs text-slate-500"><ScoreRing p={bid.relevance_score??bid.match_score??0} primaryTag={bid.primary_tag} className="h-7 w-7"/><span>Afinidad TI</span></div></div><Opportunity bid={bid}/><ProcessFreshness bid={bid} compact/><div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2"><div><p className="mb-1 text-xs text-slate-500">Monto estimado</p><Amount bid={bid}/></div><TenderDeadlines bid={bid}/></div><div className="flex flex-wrap items-center justify-between gap-3"><BasesAccess bid={bid}/><button type="button" className="btn-primary text-xs" onClick={()=>select(bid)} aria-label={`Ver detalle: ${bid.codigo_seace}`}>Ver detalle</button></div></article>)}</div>
+    </>}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3"><p role="status" className="text-xs text-slate-500">{rows.length?`${current*PAGE_SIZE+1}–${Math.min((current+1)*PAGE_SIZE,rows.length)} de ${rows.length} cargados`:'0 resultados'}{total>rows.length?` · ${total} coincidencias`:''}</p>{pages>1&&<nav aria-label="Páginas de resultados" className="flex items-center gap-2"><button type="button" disabled={!current||state.isLoading} onClick={()=>changePage(current-1)} className="btn-secondary px-2 text-xs">Anterior</button><span className="text-xs text-slate-600">{current+1}/{pages}</span><button type="button" disabled={current===pages-1||state.isLoading} onClick={()=>changePage(current+1)} className="btn-secondary px-2 text-xs">Siguiente</button></nav>}</div>
+  </section>
 }

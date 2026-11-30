@@ -177,14 +177,14 @@ export default function TenderDetailView() {
           </div>
 
           {/* Grid de Metadatos Principales */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 border-t border-slate-100 pt-4 text-xs">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 border-t border-slate-100 pt-4 text-xs">
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Valor Estimado</span>
               <span className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums block">
                 {bid.valor_estimado != null ? fmtPEN(bid.valor_estimado) : 'N/D'}
               </span>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
+            <div className="detail-schedule order-last col-span-full rounded-xl border border-slate-200/80 bg-slate-50 p-3">
               <TenderDeadlines bid={bid} full/>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
@@ -450,7 +450,7 @@ export default function TenderDetailView() {
       </section>
 
       {/* Barra de Acciones Fijas Inferiores */}
-      <footer className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-md">
+      <footer className="detail-actions lg:sticky lg:bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-md">
         <div className="flex items-center gap-2">
           <button
             type="button"

@@ -3,6 +3,7 @@ import {TenderDeadlines,BasesAccess} from './TenderAccess.jsx'
 import {AssessmentDetails} from './Assessment.jsx'
 // Panel lateral de Vista Rápida — resumen ejecutivo que enlaza a la ficha completa (/licitaciones/:ocid).
 
+import {useEffect,useRef} from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import { Icon } from '../ui/Icon.jsx'
@@ -20,6 +21,21 @@ function Meta({ label, value, valueClass = 'text-slate-900' }) {
 
 export default function DetailPanel({ bid }) {
   const { dispatch } = useApp()
+  const panel=useRef(null)
+  useEffect(()=>{
+    const previous=document.activeElement
+    const modal=()=>window.matchMedia('(max-width: 1535px)').matches
+    if(modal())panel.current?.querySelector('button')?.focus({preventScroll:true})
+    const trap=event=>{
+      if(event.key!=='Tab'||!modal()||document.querySelector('dialog[open]'))return
+      const nodes=[...panel.current.querySelectorAll('a[href],button,input,select,[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length)
+      const first=nodes[0],last=nodes.at(-1)
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
+    }
+    document.addEventListener('keydown',trap)
+    return()=>{document.removeEventListener('keydown',trap);if(previous?.isConnected)previous.focus({preventScroll:true})}
+  },[])
   const close = () => dispatch({ type: 'CLOSE_DETAIL' })
   const effectiveScore = bid.relevance_score ?? bid.match_score ?? 0
   const tier = scoreTier(effectiveScore, bid.primary_tag)
@@ -28,10 +44,11 @@ export default function DetailPanel({ bid }) {
 
   return (
     <aside
+      ref={panel}
       id="detail-panel"
       role="complementary"
       aria-label="Vista rápida de la licitación"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col bg-white shadow-2xl xl:static xl:z-auto xl:w-[400px] xl:max-w-none xl:shrink-0 xl:border-l xl:border-slate-200 xl:shadow-panel-l 2xl:w-[460px]"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col bg-white shadow-2xl 2xl:sticky 2xl:top-0 2xl:h-[calc(100dvh-56px)] 2xl:self-start 2xl:z-auto 2xl:w-[400px] 2xl:max-w-none 2xl:shrink-0 2xl:border-l 2xl:border-slate-200 2xl:shadow-panel-l "
     >
       {/* Header */}
       <div className="shrink-0 border-b border-slate-200 bg-gradient-to-br from-slate-50 to-white px-5 py-4">
@@ -48,16 +65,16 @@ export default function DetailPanel({ bid }) {
               <StatusBadge estado={bid.estado} />
             </div>
 
-            <p className="mt-1.5 font-mono text-[11px] font-semibold tracking-tight text-slate-400">
+            <p className="mt-1.5 break-words font-mono text-[11px] font-semibold tracking-tight text-slate-400">
               {bid.codigo_seace}
             </p>
-            <h2 className="mt-1 text-[15px] font-bold leading-snug text-slate-900">{bid.objeto}</h2>
+            <h2 title={bid.objeto} className="mt-1 line-clamp-3 text-[15px] font-bold leading-snug text-slate-900">{bid.objeto}</h2>
 
             <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
               <Icon name="building-2" className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{bid.entidad}</span>
               <span className="text-slate-300">·</span>
-              <span className="shrink-0">{bid.region}</span>
+              <span className="max-w-[40%] truncate">{bid.region}</span>
             </p>
           </div>
 
@@ -96,7 +113,7 @@ export default function DetailPanel({ bid }) {
             label="Valor estimado"
             value={bid.valor_estimado != null ? fmtPEN(bid.valor_estimado) : 'No disponible'}
           />
-          <div className="bg-white p-3"><TenderDeadlines bid={bid} full/></div>
+          <div className="col-span-2 bg-white p-3"><TenderDeadlines bid={bid} full/></div>
           <Meta
             label="Objeto contractual"
             value={`${bid.tipo_objeto || 'Servicios'} · ${bid.tipo_proceso || bid.modalidad || 'SEACE'}`}
@@ -142,10 +159,10 @@ export default function DetailPanel({ bid }) {
       </div>
 
       {/* Footer sticky */}
-      <div className="flex shrink-0 gap-2.5 border-t border-slate-200 bg-white px-5 py-3.5">
+      <div className="flex shrink-0 flex-wrap gap-2.5 border-t border-slate-200 bg-white px-5 py-3.5">
         <Link
           to={`/licitaciones/${bid.ocid}`}
-          className="btn-primary flex-1 justify-center"
+          className="btn-primary min-w-0 flex-1 justify-center"
         >
           <Icon name="external-link" className="h-4 w-4" /> Abrir ficha completa
         </Link>

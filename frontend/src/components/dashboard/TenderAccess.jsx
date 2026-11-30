@@ -13,14 +13,14 @@ export function TenderDeadlines({bid,full=false}) {
       const closesToday=period.end&&!date.expired&&canHaveUpcomingClose(bid)&&new Date(deadlineTime(period.end)).toLocaleDateString('en-CA',{timeZone:'America/Lima'})===today
       return <div key={label} className={date.expired?'text-slate-500':'text-slate-700'}><p className="font-semibold">{label}:</p>{full&&period.start&&<p>Inicio: {deadlinePresentation(period.start,now).label}</p>}<p>{full?'Cierre: ':''}{date.label}{date.expired?' · vencido':closesToday?' · Cierra hoy':''}</p></div>
     })}
-    <p className="text-[10px] text-slate-400">Hora de Perú · consultas y ofertas son etapas distintas.</p>
+    {full&&<p className="text-[10px] text-slate-500">Hora de Perú · consultas y ofertas son etapas distintas.</p>}
   </div>
 }
 export function BasesAccess({bid,all=false}) {
   const docs=basesDocuments(bid)
   if(!docs.length)return <span className="text-[11px] text-slate-500">Bases sin enlace confirmado</span>
   return <div className="flex flex-col items-start gap-1" aria-label="Acceso a bases oficiales">
-    {(all?docs:docs.slice(0,1)).map((doc,index)=><a key={doc.id||index} href={doc.url} target="_blank" rel="noopener noreferrer" onClick={event=>event.stopPropagation()} className="rounded px-1 py-1 text-xs font-semibold text-brand-700 underline underline-offset-2 hover:bg-brand-50" title={`${doc.nombre} · ${documentFormat(doc)} · enlace oficial externo`}>{all?doc.nombre:'Ver bases'} · {documentFormat(doc)}</a>)}
+    {(all?docs:docs.slice(0,1)).map((doc,index)=><a key={doc.id||index} href={doc.url} target="_blank" rel="noopener noreferrer" onClick={event=>event.stopPropagation()} className="max-w-full break-words rounded px-1 py-2 text-xs font-semibold text-brand-700 underline underline-offset-2 hover:bg-brand-50" title={`${doc.nombre} · ${documentFormat(doc)} · enlace oficial externo`}>{all?doc.nombre:'Ver bases'} · {documentFormat(doc)}</a>)}
     {!all&&docs.length>1&&<span className="text-[10px] text-slate-500">{docs.length} versiones en la ficha</span>}
   </div>
 }

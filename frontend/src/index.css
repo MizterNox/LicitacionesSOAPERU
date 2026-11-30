@@ -162,3 +162,52 @@ input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Dashboard: el contenido responde al espacio real, incluido el panel lateral. */
+#root { height: 100dvh; }
+.dashboard-main { container: dashboard / inline-size; }
+.metrics-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.filter-primary-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
+.results-container { container: results / inline-size; scroll-margin-top:1rem; }
+.results-table { display:none; }
+.results-tools { width:100%; }
+.results-container td { overflow-wrap:anywhere; }
+.filter-chip { display:inline-flex; max-width:100%; align-items:center; gap:.5rem; border:1px solid #ddd6fe; border-radius:.5rem; background:#f5f3ff; color:#6d28d9; padding:.4rem .65rem; font-size:.75rem; text-align:left; }
+.filter-chip span { overflow-wrap:anywhere; }
+.filters-dialog { position:fixed; inset:0 0 0 auto; margin:0; padding:0; border:0; width:min(100%,480px); max-width:100vw; height:100dvh; max-height:100dvh; background:white; box-shadow:-8px 0 40px #0f172a33; }
+.filters-dialog > div { height:100%; }
+.filters-dialog::backdrop { background:#0f172a80; backdrop-filter:blur(2px); }
+.field { min-width:0; }
+.btn-primary,.btn-secondary,.btn-ghost { min-width:0; max-width:100%; min-height:40px; height:auto; padding-top:.5rem; padding-bottom:.5rem; white-space:normal; text-align:center; }
+.btn-primary svg,.btn-secondary svg,.btn-ghost svg { flex-shrink:0; }
+.chip { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.detail-actions { overflow-wrap:anywhere; }
+.detail-actions > div { min-width:0; flex-wrap:wrap; }
+.detail-schedule { container: schedule / inline-size; }
+@container schedule (min-width:600px) {
+  [aria-label="Plazos del proceso"] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; gap:1rem; }
+  [aria-label="Plazos del proceso"] > p { grid-column:1/-1; }
+}
+:where(button,a,input,select,summary):focus-visible { outline:2px solid #7c3aed; outline-offset:3px; }
+button:disabled { cursor:not-allowed; opacity:.45; }
+@container dashboard (min-width:900px) {
+  .metrics-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .desktop-controls .filter-primary-grid { grid-template-columns: minmax(260px,1.5fr) repeat(3,minmax(0,1fr)); }
+}
+@container results (min-width:960px) {
+  .results-table { display:block; }
+  .results-cards { display:none; }
+}
+@media (min-width:640px) {
+  .results-tools { width:auto; }
+  .filter-primary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:639px) {
+  .btn-primary,.btn-secondary,.btn-ghost,.icon-btn,.field { min-height:44px; }
+  .icon-btn { min-width:44px; }
+  .filter-chip { min-height:44px; }
+  .detail-actions { position:static; padding:.75rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}

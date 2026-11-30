@@ -1,5 +1,6 @@
 // Sidebar de navegación simplificada (4 vistas principales, sin widgets ni login duplicado).
 
+import {useEffect,useRef,useState} from 'react'
 import { NavLink } from 'react-router-dom'
 import { useApp } from '../../store/AppState.jsx'
 import { useAuth } from '../../store/AuthContext.jsx'
@@ -31,7 +32,7 @@ function NavItem({ it, collapsed }) {
       aria-label={it.label}
       onClick={() => dispatch({ type: 'CLOSE_MOBILE_NAV' })}
       className={({ isActive }) =>
-        `group relative flex h-9 items-center gap-3 rounded-lg text-[13px] font-semibold transition-colors ${
+        `group relative flex min-h-11 items-center gap-3 lg:min-h-9 rounded-lg text-[13px] font-semibold transition-colors ${
           collapsed ? 'px-3 lg:justify-center lg:px-0' : 'px-3'
         } ${
           isActive
@@ -57,6 +58,17 @@ export default function Sidebar() {
   const { state, dispatch } = useApp()
   const { isAdmin } = useAuth()
   const c = state.sidebarCollapsed
+  const aside=useRef(null)
+  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:1023px)').matches)
+  useEffect(()=>{const media=window.matchMedia('(max-width:1023px)');const update=()=>setMobile(media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
+  useEffect(()=>{
+    if(!mobile||!state.mobileNavOpen)return
+    const previous=document.activeElement
+    aside.current.querySelector('[aria-label="Cerrar menú"]')?.focus()
+    const trap=e=>{if(e.key!=='Tab')return;const nodes=[...aside.current.querySelectorAll('button,a[href]')].filter(x=>x.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}
+    document.addEventListener('keydown',trap)
+    return()=>{document.removeEventListener('keydown',trap);if(previous?.isConnected)previous.focus({preventScroll:true})}
+  },[mobile,state.mobileNavOpen])
 
   const sections = isAdmin
     ? [
@@ -70,6 +82,8 @@ export default function Sidebar() {
 
   return (
     <aside
+      ref={aside}
+      inert={mobile&&!state.mobileNavOpen?'':undefined}
       className={`relative z-50 flex h-full w-[264px] shrink-0 flex-col border-r border-ink-800 bg-ink-950 text-ink-100 transition-all duration-200 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-2xl ${
         state.mobileNavOpen ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full'
       } max-lg:transition-transform ${c ? 'lg:w-[78px]' : 'lg:w-[244px]'}`}

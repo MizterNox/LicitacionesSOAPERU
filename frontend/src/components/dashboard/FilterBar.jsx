@@ -1,311 +1,74 @@
-import {advancedFilterCount} from '../../lib/query.js'
-import {uitInfo} from '../../../../shared/procurement.js'
-// Filtros colapsables — conectados reactivamente con PostgreSQL y la API Express.
-// Cada control es "controlado": value ← state, onChange → dispatch(SET_FILTER).
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {useNavigate} from 'react-router-dom'
+import {useApp,DEFAULT_FILTERS,getTodayDateString} from '../../store/AppState.jsx'
+import {useAuth} from '../../store/AuthContext.jsx'
+import {Icon} from '../ui/Icon.jsx'
+import {SaveFilterModal} from './SaveFilterModal.jsx'
+import {filterChips} from '../../lib/filterSummary.js'
 
-import { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useApp, getTodayDateString } from '../../store/AppState.jsx'
-import { useAuth } from '../../store/AuthContext.jsx'
-import { Icon } from '../ui/Icon.jsx'
-import { SaveFilterModal } from './SaveFilterModal.jsx'
-
-const TIPOS = ['Todos', 'LP', 'CP', 'MS', 'AS', 'MC']
-const PLAZOS = [
-  ['todas', 'Cualquier plazo'],
-  ['hoy', 'Cierra hoy'],
-  ['48h', 'Próximas 48 horas'],
-  ['7d', 'Próximos 7 días'],
-  ['sin_confirmar', 'Sin plazo confirmado'],
-]
-
-const SOAPERU_CHIPS = [
-  { id: 'todas', label: 'Todas las Líneas' },
-  { id: 'ERP_ODOO', label: 'Odoo ERP' },
-  { id: 'BI_ANALITICA', label: 'Power BI' },
-  { id: 'CIBERSEGURIDAD', label: 'Kaspersky' },
-  { id: 'BACKUP_CONTINUIDAD', label: 'Veeam Backup' },
-  { id: 'MICROSOFT_CLOUD', label: 'Microsoft 365' },
-  { id: 'FACTURACION_ELECTRONICA', label: 'Facturación SUNAT' },
-  { id: 'DESARROLLO_SOFTWARE', label: 'Desarrollo Software' },
-]
-
-function Chevron() {
-  return <Icon name="chevron-down" className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+const SPECIALTIES=[['todos','Todas'],['TI','TI'],['NO_TI','No TI'],['POR_REVISAR','Por revisar']]
+const PERIODS=[['todas','Cualquier plazo'],['hoy','Cierra hoy'],['48h','Próximas 48 horas'],['7d','Próximos 7 días'],['sin_confirmar','Sin confirmar']]
+const LINES=[['todas','Todas las líneas'],['ERP_ODOO','Odoo ERP'],['BI_ANALITICA','Power BI'],['CIBERSEGURIDAD','Kaspersky'],['BACKUP_CONTINUIDAD','Veeam Backup'],['MICROSOFT_CLOUD','Microsoft 365'],['FACTURACION_ELECTRONICA','Facturación SUNAT'],['DESARROLLO_SOFTWARE','Desarrollo Software']]
+function Select({label,value,onChange,options}) {
+  return <label className="block min-w-0 space-y-1.5"><span className="text-xs font-semibold text-slate-600">{label}</span><select aria-label={label} value={value} onChange={event=>onChange(event.target.value)} className="field">{options.map(([id,text])=><option key={id} value={id}>{text}</option>)}</select></label>
 }
-
+function Controls({filters,set,state,mobile}) {
+  const categories=['Servicios','Bienes','Obras'].filter(value=>state.tiposConfig.includes(value))
+  const entities=[...new Set([filters.entidad,...state.convocatorias.map(x=>x.entidad)].filter(x=>x&&x!=='todas'))].sort()
+  const regions=[...new Set([filters.region,...state.convocatorias.map(x=>x.region)].filter(x=>x&&x!=='todas'))].sort()
+  return <>
+    <div className="filter-primary-grid">
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-semibold text-slate-600">Objeto contractual</legend><div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{['todos',...categories].map(value=><button type="button" key={value} aria-pressed={filters.tipoObjeto===value} onClick={()=>set('tipoObjeto',value)} className={`min-h-9 flex-1 rounded-md px-2 text-xs font-semibold ${filters.tipoObjeto===value?'bg-white text-brand-700 shadow-sm ring-1 ring-slate-200':'text-slate-600 hover:bg-white/70'}`}>{value==='todos'?'Todos':value}</button>)}</div></fieldset>
+      <Select label="Especialidad" value={filters.especialidad||'todos'} onChange={value=>set('especialidad',value)} options={SPECIALTIES}/>
+      <Select label="Qué cierre buscar" value={filters.cierreTipo||'ofertas'} onChange={value=>set('cierreTipo',value)} options={[['ofertas','Ofertas'],['consultas','Consultas']]}/>
+      <Select label="Cuándo cierra" value={filters.plazo} onChange={value=>set('plazo',value)} options={PERIODS}/>
+    </div>
+    <div className="mt-3 flex flex-wrap items-center gap-3"><label className="flex min-h-9 items-center gap-2 text-xs font-medium text-slate-700"><input type="checkbox" checked={filters.soloMenores} onChange={event=>set('soloMenores',event.target.checked)} className="h-4 w-4 accent-brand-600"/>Solo menores confirmados</label><span className="text-xs text-slate-500">Objeto y especialidad se combinan.</span></div>
+    <details className="mt-2 border-t border-slate-100 pt-3" open={mobile?true:undefined}>
+      <summary className="cursor-pointer text-xs font-semibold text-slate-700">Más filtros</summary>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Select label="Línea SOAPERU" value={filters.primaryTag||'todas'} onChange={value=>set('primaryTag',value)} options={LINES}/>
+        <Select label="Rubro" value={filters.rubro} onChange={value=>set('rubro',value)} options={[['todos','Todos los rubros'],...state.rubrosList.map(x=>[x.id,x.label])]}/>
+        <Select label="Estado" value={filters.estado} onChange={value=>set('estado',value)} options={[['todos','Todos los estados'],['Vigente','Vigentes confirmados'],['Finalizado','Finalizados']]}/>
+        <Select label="Tipo de proceso" value={filters.tipo} onChange={value=>set('tipo',value)} options={['Todos','LP','CP','MS','AS','MC'].map(x=>[x,x])}/>
+        <Select label="Entidad" value={filters.entidad} onChange={value=>set('entidad',value)} options={[['todas','Todas las entidades'],...entities.map(x=>[x,x])]}/>
+        <Select label="Región" value={filters.region} onChange={value=>set('region',value)} options={[['todas','Todas las regiones'],...regions.map(x=>[x,x])]}/>
+        <label className="space-y-1.5 text-xs font-semibold text-slate-600">Publicación<input aria-label="Fecha de publicación" type="date" value={filters.fecha==='todos'?'':filters.fecha} onChange={event=>set('fecha',event.target.value||'todos')} className="field"/><button type="button" className="text-brand-700 underline" onClick={()=>set('fecha',getTodayDateString())}>Hoy</button></label>
+        <fieldset><legend className="mb-1.5 text-xs font-semibold text-slate-600">Monto estimado (S/)</legend><div className="flex min-w-0 gap-2"><input aria-label="Monto mínimo" type="number" min="0" placeholder="Mínimo" value={filters.valorMin} onChange={event=>set('valorMin',event.target.value)} className="field min-w-0"/><input aria-label="Monto máximo" type="number" min="0" placeholder="Máximo" value={filters.valorMax} onChange={event=>set('valorMax',event.target.value)} className="field min-w-0"/></div></fieldset>
+      </div>
+    </details>
+    <p className="mt-3 text-xs leading-relaxed text-slate-500">Las consultas y las ofertas son etapas distintas. Los próximos cierres excluyen fechas vencidas y estados terminales. Hora de Perú.</p>
+  </>
+}
 export default function FilterBar() {
-  const { state, dispatch } = useApp()
-  const { user, openAuthModal } = useAuth()
-  const navigate = useNavigate()
-  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
-  const f = state.filters
-  const convocatorias = state.convocatorias || []
-  const set = (key, value) => dispatch({ type: 'SET_FILTER', key, value })
-
-  const enabledTipos = useMemo(() => {
-    const cfg = Array.isArray(state.tiposConfig) && state.tiposConfig.length > 0
-      ? state.tiposConfig
-      : ['Servicios', 'Bienes', 'Obras']
-    const ordered = ['Servicios', 'Bienes', 'Obras'].filter((t) => cfg.includes(t))
-    return ordered.length > 1 ? [...ordered, 'todos'] : ordered
-  }, [state.tiposConfig])
-
-  const entities = useMemo(() => {
-    const s = new Set(convocatorias.map((c) => c.entidad).filter(Boolean))
-    return Array.from(s).sort()
-  }, [convocatorias])
-
-  const regions = useMemo(() => {
-    const s = new Set(convocatorias.map((c) => c.region).filter(Boolean))
-    return Array.from(s).sort()
-  }, [convocatorias])
-
-  const advancedActive=advancedFilterCount(f)
-
-  return (
-    <section className="card overflow-hidden" aria-label="Filtros de búsqueda">
-      <div className="flex flex-wrap items-end gap-5 border-b border-slate-100 bg-white p-4">
-        <div role="group" aria-labelledby="object-filter-label" className="space-y-2">
-          <p id="object-filter-label" className="field-label">Objeto contractual</p>
-          <div className="flex flex-wrap gap-1">{enabledTipos.map(cat=><button key={cat} type="button" aria-pressed={f.tipoObjeto===cat} onClick={()=>set('tipoObjeto',cat)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${f.tipoObjeto===cat?'border-brand-600 bg-brand-600 text-white':'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}>{cat==='todos'?'Todos':cat}</button>)}</div>
-        </div>
-        <label htmlFor="f-especialidad" className="min-w-[180px] space-y-2"><span className="field-label">Especialidad</span>
-          <select id="f-especialidad" className="field h-9 text-xs" value={f.especialidad||(f.soloRelevantesTI?'TI':'todos')} onChange={event=>set('especialidad',event.target.value)}>
-            <option value="todos">Todas las especialidades</option><option value="TI">TI</option><option value="NO_TI">No TI</option><option value="POR_REVISAR">Por revisar</option>
-          </select>
-        </label>
-        <button type="button" onClick={()=>navigate('/config')} className="icon-btn" title="Configurar categorías habilitadas" aria-label="Configurar categorías habilitadas"><Icon name="settings" className="h-4 w-4"/></button>
-        <p className="w-full text-[11px] text-slate-500">Servicios, Bienes y Obras describen el objeto. TI, No TI y Por revisar describen su contenido tecnológico; ambos filtros se combinan.</p>
+  const {state,dispatch}=useApp();const {user,openAuthModal}=useAuth();const navigate=useNavigate()
+  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width: 1023px)').matches)
+  const [draft,setDraft]=useState(null);const [saveOpen,setSaveOpen]=useState(false)
+  const dialog=useRef(null);const trigger=useRef(null)
+  const chips=useMemo(()=>filterChips(state.filters),[state.filters])
+  useEffect(()=>{const media=window.matchMedia('(max-width: 1023px)');const update=()=>{setMobile(media.matches);setDraft(null)};media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
+  useEffect(()=>{if(draft&&dialog.current&&!dialog.current.open)dialog.current.showModal()},[draft!==null])
+  const close=()=>{dialog.current?.close();setDraft(null);trigger.current?.focus()}
+  const set=(key,value)=>dispatch({type:'SET_FILTER',key,value})
+  const save=()=>user?setSaveOpen(true):openAuthModal('login')
+  return <section className="card p-3 sm:p-4" aria-label="Filtros de búsqueda">
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="mr-auto text-sm font-bold text-slate-800">Afina tu búsqueda</h2>
+      {mobile&&<button ref={trigger} type="button" onClick={()=>setDraft({...state.filters})} className="btn-primary"><Icon name="sliders" className="h-4 w-4"/>Filtrar{chips.length?` (${chips.length})`:''}</button>}
+      <button type="button" onClick={save} className="btn-secondary" aria-label="Guardar búsqueda" title="Guardar los criterios aplicados"><Icon name="bell" className="h-4 w-4"/><span className="hidden sm:inline">Guardar búsqueda</span></button>
+      {chips.length>0&&<button type="button" onClick={()=>dispatch({type:'CLEAR_FILTERS'})} className="btn-ghost text-xs">Restablecer</button>}
+      {!mobile&&<button type="button" onClick={()=>navigate('/config')} className="icon-btn" aria-label="Configurar categorías habilitadas"><Icon name="settings" className="h-4 w-4"/></button>}
+    </div>
+    {!mobile&&<div className="desktop-controls mt-3"><Controls filters={state.filters} set={set} state={state}/></div>}
+    {chips.length>0&&<div className="mt-3 flex flex-wrap gap-2" aria-label="Filtros activos">{chips.map(chip=><button type="button" key={chip.key} onClick={()=>set(chip.key,DEFAULT_FILTERS[chip.key])} className="filter-chip" aria-label={`Quitar filtro: ${chip.label}`}><span>{chip.label}</span><Icon name="x" className="h-3.5 w-3.5 shrink-0"/></button>)}</div>}
+    {state.filters.cierreTipo!=='consultas'&&state.filters.plazo!=='todas'&&state.filters.plazo!=='sin_confirmar'&&state.metrics?.diagnostics?.plazos?.ofertas?.con_fecha===0&&<p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No hay cierres de ofertas confirmados. Puedes buscar cierres de consultas.</p>}
+    {mobile&&draft&&<dialog ref={dialog} className="filters-dialog" aria-labelledby="filters-title" onCancel={event=>{event.preventDefault();close()}} onClick={event=>{if(event.target===event.currentTarget)close()}}>
+      <div className="flex max-h-[100dvh] flex-col">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 p-4"><div><h2 id="filters-title" className="font-bold text-slate-900">Filtros de búsqueda</h2><p className="mt-1 text-xs text-slate-500">Se aplicarán al confirmar.</p></div><button type="button" onClick={close} className="icon-btn" aria-label="Cerrar filtros"><Icon name="x" className="h-5 w-5"/></button></header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"><Controls filters={draft} set={(key,value)=>setDraft(previous=>({...previous,[key]:value}))} state={state} mobile/></div>
+        <footer className="flex shrink-0 gap-3 border-t border-slate-200 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"><button type="button" onClick={()=>setDraft({...DEFAULT_FILTERS})} className="btn-secondary">Limpiar</button><button type="button" onClick={()=>{dispatch({type:'APPLY_FILTERS',filters:draft});close()}} className="btn-primary min-w-0 flex-1">Aplicar filtros</button></footer>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
-        <button type="button" aria-pressed={f.soloMenores} onClick={()=>dispatch({type:'TOGGLE_SOLO_MENORES'})} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${f.soloMenores?'border-emerald-600 bg-emerald-600 text-white':'border-slate-200 bg-white text-slate-700'}`} title="Solo modalidad menor indicada por la fuente; el monto bajo no la confirma">Menores confirmados</button>
-        <label className="space-y-1"><span className="field-label">Qué cierre buscar</span><select aria-label="Qué cierre buscar" className="field h-9 text-xs" value={f.cierreTipo||'ofertas'} onChange={event=>set('cierreTipo',event.target.value)}><option value="ofertas">Ofertas</option><option value="consultas">Consultas</option></select></label>
-        <label className="space-y-1"><span className="field-label">Cuándo cierra</span><select aria-label="Cuándo cierra" className="field h-9 text-xs" value={f.plazo} onChange={event=>set('plazo',event.target.value)}>{PLAZOS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-        <p className="w-full text-[11px] text-slate-500">Los próximos cierres excluyen fechas vencidas y procesos con estado terminal confirmado. Cualquier plazo incluye fechas desconocidas. Horarios de Perú.</p>
-        {f.cierreTipo!=='consultas'&&state.metrics?.diagnostics?.plazos?.ofertas?.con_fecha===0&&<p className="w-full rounded bg-amber-50 p-2 text-xs text-amber-900">No hay cierres de ofertas confirmados en los datos guardados. Puedes seleccionar Consultas para revisar sus cierres; son etapas distintas.</p>}
-        {f.soloMenores&&<span className="text-[11px] text-slate-500">Referencia {uitInfo().year}: 8 UIT {uitInfo().limit==null?'sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')}`}</span>}
-      </div>
-
-      <div className="flex items-center gap-3 px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
-          aria-expanded={state.filtersOpen}
-          className="flex items-center gap-2 text-[13px] font-bold text-slate-700 hover:text-slate-900 transition-colors"
-        >
-          <Icon name="sliders" className="h-4 w-4 text-brand-600" /> Filtros Avanzados
-          {advancedActive > 0 ? (
-            <span className="chip bg-brand-50 text-brand-700">
-              {advancedActive} activo{advancedActive > 1 ? 's' : ''}
-            </span>
-          ) : null}
-          {state.isLoading && (
-            <span className="text-xs text-brand-600 animate-pulse font-medium">· Actualizando convocatorias...</span>
-          )}
-        </button>
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              if (!user) {
-                openAuthModal('login')
-              } else {
-                setIsSaveModalOpen(true)
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors shadow-xs"
-            title="Guardar los criterios de esta búsqueda"
-            id="btn-guardar-busqueda"
-          >
-            <Icon name="bell" className="h-3.5 w-3.5 text-amber-600" />
-            <span className="hidden sm:inline">Guardar búsqueda</span>
-          </button>
-
-          <button onClick={() => dispatch({ type: 'CLEAR_FILTERS' })} className="btn-ghost h-8 px-2 text-xs">
-            Restablecer
-          </button>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
-            className="icon-btn h-8 w-8"
-            title={state.filtersOpen ? 'Plegar filtros' : 'Expandir filtros'}
-            aria-expanded={state.filtersOpen}
-          >
-            <Icon name="chevron-down" className={`h-4 w-4 transition-transform duration-200 ${state.filtersOpen ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-      </div>
-
-      {state.filtersOpen && (
-        <div className="border-t border-slate-100 bg-slate-50/70 p-3.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div>
-              <label htmlFor="f-linea" className="field-label">Línea SOAPERU (opcional)</label>
-              <select id="f-linea" className="field h-9 text-xs" value={f.primaryTag||'todas'} onChange={event=>set('primaryTag',event.target.value)}>{SOAPERU_CHIPS.map(chip=><option key={chip.id} value={chip.id}>{chip.label}</option>)}</select>
-            </div>
-            {/* Rubro */}
-            <div>
-              <label htmlFor="f-rubro" className="field-label flex items-center gap-1.5">
-                <Icon name="tag" className="h-3 w-3 text-brand-600" /> Rubro
-              </label>
-              <div className="relative">
-                <select
-                  id="f-rubro"
-                  value={f.rubro || 'todos'}
-                  onChange={(e) => set('rubro', e.target.value)}
-                  className="field appearance-none pr-8 font-medium text-xs text-slate-800"
-                >
-                  <option value="todos">Todos los Rubros</option>
-                  {(state.rubrosList || []).map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label} ({r.total})
-                    </option>
-                  ))}
-                </select>
-                <Chevron />
-              </div>
-            </div>
-
-            {/* Estado (Vigente / Finalizado / Todos) */}
-            <div>
-              <label htmlFor="f-estado" className="field-label">Estado de Convocatoria</label>
-              <div className="relative">
-                <select id="f-estado" value={f.estado} onChange={(e) => set('estado', e.target.value)} className="field appearance-none pr-8 font-medium">
-                  <option value="Vigente">Solo Vigentes (Activas)</option>
-                  <option value="todos">Todos los Estados</option>
-                  <option value="Finalizado">Finalizados</option>
-                </select>
-                <Chevron />
-              </div>
-            </div>
-
-            {/* Fecha de publicación (Calendario por defecto Hoy) */}
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="f-fecha" className="field-label mb-1">Fecha de Publicación</label>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => set('fecha', getTodayDateString())}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
-                      f.fecha === getTodayDateString()
-                        ? 'bg-brand-100 text-brand-700'
-                        : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-600'
-                    }`}
-                  >
-                    Hoy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => set('fecha', 'todos')}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
-                      f.fecha === 'todos'
-                        ? 'bg-brand-100 text-brand-700'
-                        : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-600'
-                    }`}
-                  >
-                    Todos
-                  </button>
-                </div>
-              </div>
-              <div className="relative">
-                <input
-                  id="f-fecha"
-                  type="date"
-                  value={f.fecha === 'todos' ? '' : f.fecha}
-                  onChange={(e) => set('fecha', e.target.value || 'todos')}
-                  className="field h-9 text-xs font-semibold text-slate-700"
-                />
-              </div>
-            </div>
-
-            {/* Tipo de proceso (LP, CP, AS...) */}
-            <div>
-              <span className="field-label">Tipo de Proceso</span>
-              <div className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
-                {TIPOS.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => set('tipo', t)}
-                    className={`h-7 flex-1 rounded-md text-xs font-bold transition-colors ${
-                      f.tipo === t ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Entidad compradora */}
-            <div>
-              <label htmlFor="f-entidad" className="field-label">Entidad Compradora</label>
-              <div className="relative">
-                <select id="f-entidad" value={f.entidad} onChange={(e) => set('entidad', e.target.value)} className="field appearance-none pr-8">
-                  <option value="todas">Todas las Entidades</option>
-                  {entities.map((ent) => (
-                    <option key={ent} value={ent}>{ent}</option>
-                  ))}
-                </select>
-                <Chevron />
-              </div>
-            </div>
-
-            {/* Región */}
-            <div>
-              <label htmlFor="f-region" className="field-label">Región</label>
-              <div className="relative">
-                <select id="f-region" value={f.region} onChange={(e) => set('region', e.target.value)} className="field appearance-none pr-8">
-                  <option value="todas">Todas las Regiones</option>
-                  {regions.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
-                <Chevron />
-              </div>
-            </div>
-
-            {/* Rango de valor estimado */}
-            <div>
-              <span className="field-label">Valor Estimado (S/)</span>
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">S/</span>
-                  <input type="number" min="0" placeholder="Min" value={f.valorMin} onChange={(e) => set('valorMin', e.target.value)} className="field h-9 pl-7 text-xs" />
-                </div>
-                <span className="text-slate-300">–</span>
-                <div className="relative flex-1">
-                  <input type="number" min="0" placeholder="Máx" value={f.valorMax} onChange={(e) => set('valorMax', e.target.value)} className="field h-9 text-xs" />
-                </div>
-              </div>
-            </div>
-
-
-
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-200/60 pt-2 text-[11px] text-slate-400">
-            <span>Base de datos oficial de contrataciones del Estado (SEACE / OECE)</span>
-            <span>{convocatorias.length} procesos en vista</span>
-          </div>
-          <div className="mt-3 pt-2 border-t border-slate-200 sm:hidden">
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'TOGGLE_FILTERS' })}
-              className="btn-primary w-full h-8.5 text-xs justify-center shadow-sm"
-            >
-              Ver {convocatorias.length} resultados
-            </button>
-          </div>
-        </div>
-      )}
-
-      <SaveFilterModal
-        isOpen={isSaveModalOpen}
-        onClose={() => setIsSaveModalOpen(false)}
-        currentFilters={f}
-        query={state.query}
-      />
-    </section>
-  )
+    </dialog>}
+    <SaveFilterModal isOpen={saveOpen} onClose={()=>setSaveOpen(false)} currentFilters={state.filters} query={state.query}/>
+  </section>
 }

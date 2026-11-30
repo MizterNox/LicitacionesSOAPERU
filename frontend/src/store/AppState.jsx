@@ -96,6 +96,8 @@ function reducer(state, action) {
       if(action.key==='soloRelevantesTI')next.especialidad=action.value?'TI':'todos'
       return {...state,filters:next}
     }
+    case 'APPLY_FILTERS':
+      return {...state,filters:{...DEFAULT_FILTERS,...action.filters,soloRelevantesTI:action.filters.especialidad==='TI'}}
     case 'TOGGLE_SOLO_MENORES':
       return { ...state, filters: { ...state.filters, soloMenores: !state.filters.soloMenores } }
     case 'CLEAR_FILTERS':

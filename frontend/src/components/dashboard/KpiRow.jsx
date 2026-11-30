@@ -50,6 +50,7 @@ export default function KpiRow() {
     },
     {
       label: 'Suma de montos conocidos',
+      compact:summary?.monto_total==null?'N/D':new Intl.NumberFormat('es-PE',{notation:'compact',maximumFractionDigits:1,style:'currency',currency:'PEN'}).format(summary.monto_total),
       value: MOUNT,
       delta: `${summary?.montos_conocidos??0} de ${summary?.total_convocatorias??0} con monto PEN`,
       deltaCls: 'text-emerald-600',
@@ -61,11 +62,11 @@ export default function KpiRow() {
   ]
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="metrics-grid">
       {KPIS.map((k) => {
         const baseCls = k.dark
-          ? 'relative overflow-hidden rounded-xl border border-ink-800 bg-ink-950 p-4 shadow-card sm:p-5'
-          : 'card p-4 sm:p-5'
+          ? 'relative overflow-hidden rounded-xl border border-ink-800 bg-ink-950 min-w-0 p-3 shadow-card'
+          : 'card min-w-0 p-3'
         const interactiveCls = k.onClick
           ? `cursor-pointer text-left w-full transition-all hover:-translate-y-0.5 ${k.active ? k.activeRing : ''}`
           : ''
@@ -74,16 +75,16 @@ export default function KpiRow() {
           <>
             {k.dark && <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-500/25 blur-2xl"></div>}
             <div className="flex items-start justify-between gap-2">
-              <p className={`text-[13px] font-medium ${k.dark ? 'text-ink-300' : 'text-slate-500'}`}>{k.label}</p>
-              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${k.iconCls}`}>
+              <p className={`text-xs font-medium ${k.dark ? 'text-ink-300' : 'text-slate-500'}`}>{k.label}</p>
+              <span className={`hidden h-7 w-7 shrink-0 sm:grid place-items-center rounded-lg ${k.iconCls}`}>
                 <Icon name={k.icon} className="h-4 w-4" />
               </span>
             </div>
-            <p className={`mt-2.5 text-[26px] font-extrabold leading-none tracking-tight tabular-nums ${k.dark ? 'text-white' : 'text-slate-900'}`}>
-              {state.isLoading?'…':k.value}
+            <p className={`mt-2 break-words text-xl sm:text-2xl font-extrabold leading-none tracking-tight tabular-nums ${k.dark ? 'text-white' : 'text-slate-900'}`}>
+              {state.isLoading?'…':k.compact?<><span className="sm:hidden" title={k.value}>{k.compact}</span><span className="hidden sm:inline">{k.value}</span></>:k.value}
             </p>
-            <p className={`mt-2.5 flex items-center gap-1 text-[11px] font-semibold ${k.deltaCls}`}>
-              <Icon name={k.deltaIcon} className="h-3.5 w-3.5" />
+            <p className={`mt-2 flex items-start gap-1 leading-relaxed text-[11px] font-semibold ${k.deltaCls}`}>
+              <Icon name={k.deltaIcon} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {k.delta}
             </p>
           </>
