@@ -3,13 +3,7 @@
 
 import { createContext, useContext, useMemo, useReducer } from 'react'
 
-export const getTodayDateString = () => {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
+export const getTodayDateString = () => new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'})
 
 export const DEFAULT_FILTERS = {
   tipo: 'Todos', // 'Todos' | 'LP' | 'CP' | 'MS' | 'AS' | 'MC'
@@ -20,7 +14,8 @@ export const DEFAULT_FILTERS = {
   rubro: 'todos',
   valorMin: '',
   valorMax: '',
-  plazo: 'todas', // 'todas' | '48h' | '7d' | '30d'
+  cierreTipo:'ofertas',
+  plazo: 'todas', // todas | hoy | 48h | 7d | sin_confirmar; legacy 30d supported
   fecha: 'todos',
   soloMenores: false, // Solo modalidad menor confirmada por la fuente.
   primaryTag: 'todas',
@@ -106,7 +101,7 @@ function reducer(state, action) {
     case 'CLEAR_FILTERS':
       return { ...state, query: '', filters: { ...DEFAULT_FILTERS } }
     case 'VER_URGENTES':
-      return { ...state, view: 'buscador', filters: { ...state.filters, plazo: '48h' } }
+      return { ...state, view: 'buscador', filters: { ...state.filters, cierreTipo:'ofertas', plazo: '48h' } }
     case 'RETRY_FETCH':
       return { ...state, error: null, isLoading: true, retryTick: state.retryTick + 1 }
     default:

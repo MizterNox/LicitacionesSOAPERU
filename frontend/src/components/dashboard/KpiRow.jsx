@@ -11,7 +11,8 @@ export default function KpiRow() {
   const summary=state.metrics
   const SUGERIDAS=summary?.clasificacion_ti?.TI??0
   const ALTA_RELEVANCIA=summary?.soaperu?.alta_relevancia??0
-  const CIERRES_48H=summary?.cierres_48h??0
+  const closeType=f.cierreTipo==='consultas'?'consultas':'ofertas'
+  const closes=summary?.cierres?.[closeType]
   const MOUNT=summary?.monto_total==null?'N/D':fmtPEN(summary.monto_total,2)
 
   const KPIS = [
@@ -42,20 +43,10 @@ export default function KpiRow() {
       title: 'Filtrar procesos con evidencia tecnológica, de cualquier objeto contractual',
     },
     {
-      label: 'Próximos cierres (48 h)',
-      value: String(CIERRES_48H),
-      delta: f.plazo === '48h'
-        ? 'Filtro 48h activo · clic para quitar'
-        : 'en todo el alcance · clic para filtrar',
-      deltaCls: 'text-amber-600',
-      deltaIcon: 'alert-triangle',
-      icon: 'hourglass',
-      iconCls: 'bg-amber-50 text-amber-600',
-      dark: false,
-      active: f.plazo === '48h',
-      activeRing: 'ring-2 ring-amber-500 border-amber-300 bg-amber-50/30',
-      onClick: () => dispatch({ type: 'SET_FILTER', key: 'plazo', value: f.plazo === '48h' ? 'todas' : '48h' }),
-      title: 'Filtrar convocatorias que cierran en menos de 48 horas',
+      label: `Procesos con cierre de ${closeType}`,
+      value: String(closes?.con_fecha??0),
+      delta: `${closes?.sin_confirmar??0} sin confirmar · ${closes?.proximos_48h??0} próximos en 48 h`,
+      deltaCls:'text-amber-700',deltaIcon:'clock',icon:'hourglass',iconCls:'bg-amber-50 text-amber-600',dark:false,
     },
     {
       label: 'Suma de montos conocidos',

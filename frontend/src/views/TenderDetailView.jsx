@@ -184,7 +184,7 @@ export default function TenderDetailView() {
               </span>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <TenderDeadlines bid={bid}/>
+              <TenderDeadlines bid={bid} full/>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Objeto de Contratación</span>

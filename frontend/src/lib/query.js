@@ -4,6 +4,7 @@ export function toApiFilters(state) {
   for(const [key,value,empty] of [['tipo',f.tipoObjeto,'todos'],['rubro',f.rubro,'todos'],['region',f.region,'todas'],['entidad',f.entidad,'todas'],['tipo_proceso',f.tipo,'Todos'],['plazo',f.plazo,'todas'],['fecha',f.fecha,'todos'],['primary_tag',f.primaryTag,'todas']]) {
     if(value&&value!==empty)params[key]=value;
   }
+  if(f.cierreTipo==='consultas')params.cierre_tipo='consultas';
   if(f.estado==='Vigente')params.vigentes='true';
   else if(f.estado&&f.estado!=='todos')params.estado=f.estado;
   if(f.soloMenores)params.solo_menores='true';
@@ -15,6 +16,6 @@ export function toApiFilters(state) {
   return params;
 }
 export function advancedFilterCount(f={}) {
-  return Object.entries({tipo:'Todos',entidad:'todas',region:'todas',estado:'todos',rubro:'todos',valorMin:'',valorMax:'',plazo:'todas',fecha:'todos',primaryTag:'todas'})
+  return Object.entries({tipo:'Todos',entidad:'todas',region:'todas',estado:'todos',rubro:'todos',valorMin:'',valorMax:'',fecha:'todos',primaryTag:'todas'})
     .filter(([key,empty])=>f[key]!=null&&f[key]!==empty).length;
 }

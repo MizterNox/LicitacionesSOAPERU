@@ -1,3 +1,4 @@
+import {TenderDeadlines} from './TenderAccess.jsx'
 // Línea de tiempo vertical DETALLADA de hitos SEACE (columna JSONB `hitos`).
 // Estados: completado → en curso (pulso + tarjeta) → pendiente.
 
@@ -44,6 +45,7 @@ export default function Timeline({ bid }) {
   const hitos = bid?.hitos || []
   if (bid?.source === 'OECE_OCDS') return (
     <div className="space-y-4">
+      <TenderDeadlines bid={bid} full/>
       {!bid.fecha_limite && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">No hay un cierre de ofertas confirmado. El cierre de consultas es un hito distinto y no se utiliza como plazo para ofertar.</p>}
       {bid.estado_origen === 'items' && <p className="text-xs text-slate-600">El estado mostrado procede de los ítems. La fuente no informa un estado general del procedimiento; revisa el estado de cada ítem.</p>}
       <ol className="space-y-4">{hitos.map((milestone,index)=><li key={`${milestone.nombre}-${index}`} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">

@@ -1,3 +1,4 @@
+import {closingSummary} from './shared/schedule.js';
 /**
  * Servidor Express unificado para LicitLens SEACE (API REST + Frontend SPA estático).
  * Reemplaza el backend Python/FastAPI para ejecución nativa en AI Studio (Node.js 22, puerto 3000).
@@ -413,6 +414,7 @@ app.get('/api/licitaciones', (req, res) => {
 function summaryFor(rows,now=new Date()) {
   return {...computeMetricsSummary(rows,now),diagnostics:{
     total_guardados:store.tenders.length,
+    plazos:closingSummary(store.tenders,now),
     ti_identificados:store.tenders.filter(t=>t.classification_ti==='TI').length,
     menores_confirmados:store.tenders.filter(t=>t.is_minor_contract).length,
     montos_bajo_8_uit:store.tenders.filter(t=>t.is_below_8_uit===true).length,

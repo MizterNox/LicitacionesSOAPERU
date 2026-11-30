@@ -185,7 +185,7 @@ export default function BiddingTable({ rows }) {
               <option value="date">Más recientes</option>
               <option value="match">Afinidad TI</option>
               <option value="value">Valor estimado</option>
-              <option value="deadline">Plazo más corto</option>
+              <option value="deadline">Cierre más próximo (tipo elegido)</option>
             </select>
             <Icon name="chevron-down" className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           </div>

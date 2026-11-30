@@ -1,12 +1,19 @@
+import {scheduleFor,canHaveUpcomingClose} from '../../../../shared/schedule.js'
+import {deadlineTime} from '../../../../shared/metrics.js'
 import {basesDocuments,documentFormat,deadlinePresentation} from '../../lib/tenderPresentation.js'
 
-export function TenderDeadlines({bid}) {
-  return <div className="space-y-1 text-[11px] leading-snug" aria-label="Plazos del proceso">
-    {[['Consultas',bid.fecha_consultas_fin],['Ofertas',bid.fecha_limite]].map(([label,value])=>{
-      const date=deadlinePresentation(value)
-      return <p key={label} className={date.expired?'text-slate-500':'text-slate-700'}><span className="font-semibold">{label}:</span> {date.label}{date.expired?' · vencido':''}</p>
+export function TenderDeadlines({bid,full=false}) {
+  const schedule=scheduleFor(bid)
+  const now=Date.now()
+  const today=new Date(now).toLocaleDateString('en-CA',{timeZone:'America/Lima'})
+  return <div className="space-y-2 text-[11px] leading-snug" aria-label="Plazos del proceso">
+    {full&&<div className="rounded border border-slate-200 p-2"><p className="font-semibold text-slate-700">Convocatoria informada por OECE</p><p>Inicio: {deadlinePresentation(schedule.convocatoria.start).label}</p><p>Fin: {deadlinePresentation(schedule.convocatoria.end).label}</p>{schedule.convocatoria.same_day&&<p className="mt-1 text-amber-800">Inicio y fin informados en el mismo día. No confirma el cierre de ofertas.</p>}</div>}
+    {[['Consultas',schedule.consultas],['Ofertas',schedule.ofertas]].map(([label,period])=>{
+      const date=deadlinePresentation(period.end,now)
+      const closesToday=period.end&&!date.expired&&canHaveUpcomingClose(bid)&&new Date(deadlineTime(period.end)).toLocaleDateString('en-CA',{timeZone:'America/Lima'})===today
+      return <div key={label} className={date.expired?'text-slate-500':'text-slate-700'}><p className="font-semibold">{label}:</p>{full&&period.start&&<p>Inicio: {deadlinePresentation(period.start,now).label}</p>}<p>{full?'Cierre: ':''}{date.label}{date.expired?' · vencido':closesToday?' · Cierra hoy':''}</p></div>
     })}
-    {(bid.fecha_consultas_fin||bid.fecha_limite)&&<p className="text-[10px] text-slate-400">Hora de Perú</p>}
+    <p className="text-[10px] text-slate-400">Hora de Perú · consultas y ofertas son etapas distintas.</p>
   </div>
 }
 export function BasesAccess({bid,all=false}) {

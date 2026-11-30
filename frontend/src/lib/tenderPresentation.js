@@ -19,6 +19,7 @@ export function documentFormat(doc) {
 }
 export function deadlinePresentation(value,now=Date.now()) {
   if(!value||!Number.isFinite(Date.parse(value)))return {label:'Sin confirmar',expired:false}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(value))return {label:value.split('-').reverse().join('/')+' · hora no informada',expired:Date.parse(value+'T23:59:59-05:00')<now}
   const date=new Date(value)
   return {label:new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(date),expired:date.getTime()<now}
 }

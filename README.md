@@ -185,6 +185,12 @@ Después reinicia `npm run start:local`. Si tienes cambios propios, guárdalos a
 
 ## Alcance real y pendientes
 
+Cronogramas y filtros de cierres: la ficha y la vista rápida conservan inicio y fin de convocatoria informados en el JSON de OECE, aunque coincidan, y los separan del periodo de consultas y del cierre confirmado de ofertas. Coincidencia de fechas no significa “cierra hoy”. El aviso “Cierra hoy” se limita a consultas u ofertas cuyo cierre esté confirmado y aún no haya vencido, según hora de Perú. Una fecha sin hora se muestra como tal.
+
+Los controles **Qué cierre buscar** (Ofertas/Consultas) y **Cuándo cierra** permiten cualquier plazo, hoy, próximas 48 horas, próximos siete días o sin plazo confirmado. Los intervalos futuros excluyen fechas vencidas y estados terminales; 48 horas significa una ventana móvil desde la hora de consulta. “Cualquier plazo” incluye fechas desconocidas. El orden “Cierre más próximo” usa el tipo elegido. Tabla, métricas, búsquedas guardadas y exportaciones comparten estas reglas. Los filtros antiguos sin tipo explícito siguen refiriéndose a ofertas; `plazo=30d` se conserva por compatibilidad. Los correos siguen sin implementar.
+
+Estos cambios leen los datos ya conservados y no requieren migración SQL ni reinstalar el recolector. No recuperan por sí solos fechas que falten en la fuente ni validan automáticamente la posibilidad de participar. El análisis de documentos con IA corresponde a fases posteriores.
+
 - La afinidad se calcula con reglas; no es IA generativa ni una probabilidad de adjudicación.
 - Los montos, estados y plazos desconocidos deben mantenerse como desconocidos. La fuente no garantiza cobertura de todas las contrataciones menores y un monto bajo no confirma por sí solo esa modalidad.
 - La fase 2 clasifica TI, No TI y Por revisar con evidencia; muestra Afinidad TI de 0 a 100 por reglas. La referencia UIT se configura por año y el monto bajo no confirma modalidad menor. [Criterios, cifras y límites](docs/classification-metrics.md).

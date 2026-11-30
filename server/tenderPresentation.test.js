@@ -19,6 +19,7 @@ test('bases action selects named official bases, prioritizes integrated versions
 test('consultation dates never become offer deadlines, and expiry uses time in Peru',()=>{
   assert.equal(deadlinePresentation(null).label,'Sin confirmar')
   assert.equal(deadlinePresentation('invalid').label,'Sin confirmar')
+  assert.equal(deadlinePresentation('2026-12-02',0).label,'02/12/2026 · hora no informada')
   const date=deadlinePresentation('2026-12-02T02:00:00Z',Date.parse('2026-12-02T02:00:01Z'))
   assert.match(date.label,/01\/12\/2026/);assert.match(date.label,/21:00/);assert.equal(date.expired,true)
 })

@@ -1,3 +1,4 @@
+import {matchesClosing,closingTime,closingSummary,scheduleFor} from '../shared/schedule.js';
 /**
  * Almacén en memoria (in-memory DB) y lógica de consulta, métricas, autenticación y exportación
  * para LicitLens SEACE (migración desde PostgreSQL/SQLAlchemy a Node.js).
@@ -141,16 +142,8 @@ export function filterAndSortTenders(allTenders, params = {}, {paginate=true,now
       if (!Number.isNaN(maxVal) && (knownPenAmount(t)===null || knownPenAmount(t) > maxVal)) return false;
     }
 
-    // 12. Plazo restante (48h, 7d, 30d)
-    const plazo = String(params.plazo || '').trim().toLowerCase();
-    if (plazo && !['todas', 'todos', 'all'].includes(plazo)) {
-      if (!t.fecha_limite) return false;
-      const diffDays=(deadlineTime(t.fecha_limite)-now.getTime())/86400000;
-      if (!confirmedActive(t,now)||!Number.isFinite(diffDays)||diffDays<0)return false;
-      if (plazo === '48h' && diffDays > 2) return false;
-      if (plazo === '7d' && diffDays > 7) return false;
-      if (plazo === '30d' && diffDays > 30) return false;
-    }
+    // Shared semantics for table, saved searches, metrics and exports.
+    if(!matchesClosing(t,params,now))return false;
 
     // 13. Fecha publicación
     const fecha = String(params.fecha || '').trim().toLowerCase();
@@ -175,7 +168,8 @@ export function filterAndSortTenders(allTenders, params = {}, {paginate=true,now
       return (a.valor_estimado || 0) - (b.valor_estimado || 0);
     }
     if (sortMode === 'deadline') {
-      return String(a.fecha_limite || '9999-12-31').localeCompare(String(b.fecha_limite || '9999-12-31'));
+      const left=closingTime(a,params.cierre_tipo||'ofertas'),right=closingTime(b,params.cierre_tipo||'ofertas');
+      return (Number.isFinite(left)?left:Infinity)-(Number.isFinite(right)?right:Infinity)||String(a.ocid||'').localeCompare(String(b.ocid||''));
     }
     if (sortMode === 'date') {
       return String(b.fecha_publicacion || '').localeCompare(String(a.fecha_publicacion || ''));
@@ -261,6 +255,7 @@ export function computeMetricsSummary(tenders,now=new Date()) {
   const amounts=amountSummary(tenders);
   const active=tenders.filter(t=>confirmedActive(t,now));
   const activeAmounts=amountSummary(active);
+  const closes=closingSummary(tenders,now);
   const montoTotal=amounts.sum,ticketPromedio=amounts.average,vigentes=active.length;
   const classification={TI:0,NO_TI:0,POR_REVISAR:0};
   for(const t of tenders)classification[t.classification_ti in classification?t.classification_ti:'POR_REVISAR']++;
@@ -355,7 +350,8 @@ export function computeMetricsSummary(tenders,now=new Date()) {
     clasificacion_ti:classification,
     ticket_promedio: ticketPromedio,
     vigentes,
-    cierres_48h:active.filter(t=>deadlineTime(t.fecha_limite)-now.getTime()<=2*86400000).length,
+    cierres_48h:closes.ofertas.proximos_48h,
+    cierres:closes,
     distribucion_tipo: distribucionTipo,
     top_rubros: topRubros,
     top_entidades: topEntidades,
@@ -412,7 +408,7 @@ export function generateCsvBuffer(rows) {
   const headers = [
     'OCID', 'Código SEACE', 'Entidad', 'Región', 'Objeto', 'Rubro',
     'Tipo Objeto', 'Tipo Proceso', 'Estado', 'Monto Estimado (PEN)',
-    'Fecha Publicación', 'Fecha Límite', 'Afinidad TI (0-100)', 'Línea SOAPERU', 'Modalidad menor confirmada', 'Clasificación TI', 'Monto dentro de 8 UIT', 'Año UIT',
+    'Fecha Publicación', 'Convocatoria inicio informada', 'Convocatoria fin informada', 'Consultas inicio', 'Consultas cierre', 'Ofertas cierre confirmado', 'Afinidad TI (0-100)', 'Línea SOAPERU', 'Modalidad menor confirmada', 'Clasificación TI', 'Monto dentro de 8 UIT', 'Año UIT',
   ];
   const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
   const lines = [headers.map(esc).join(';')];
@@ -421,7 +417,7 @@ export function generateCsvBuffer(rows) {
       [
         r.ocid, r.codigo_seace, r.entidad, r.region, r.objeto, r.rubro,
         r.tipo_objeto, r.tipo_proceso, r.estado, r.valor_estimado,
-        r.fecha_publicacion, r.fecha_limite, r.relevance_score, r.primary_tag,
+        r.fecha_publicacion, scheduleFor(r).convocatoria.start, scheduleFor(r).convocatoria.end, scheduleFor(r).consultas.start, scheduleFor(r).consultas.end, scheduleFor(r).ofertas.end, r.relevance_score, r.primary_tag,
         r.es_menor_cuantia ? 'Sí' : 'No confirmado',r.classification_ti||'POR_REVISAR',r.is_below_8_uit==null?'Desconocido':r.is_below_8_uit?'Sí':'No',r.uit_year,
       ]
         .map(esc)
@@ -444,7 +440,11 @@ export function generateXlsxBuffer(rows) {
     Estado: r.estado,
     'Monto Estimado (PEN)': r.valor_estimado,
     'Fecha Publicación': r.fecha_publicacion,
-    'Fecha Límite': r.fecha_limite,
+    'Convocatoria inicio informada':scheduleFor(r).convocatoria.start,
+    'Convocatoria fin informada':scheduleFor(r).convocatoria.end,
+    'Consultas inicio':scheduleFor(r).consultas.start,
+    'Consultas cierre':scheduleFor(r).consultas.end,
+    'Ofertas cierre confirmado':scheduleFor(r).ofertas.end,
     'Afinidad TI (0-100)': r.relevance_score,
     'Línea SOAPERU': r.primary_tag,
     'Modalidad menor confirmada':r.es_menor_cuantia?'Sí':'No confirmado',

@@ -1,3 +1,4 @@
+import {closingFilterLabel} from '../../../../shared/schedule.js'
 import {ClassificationBadge} from '../dashboard/Assessment.jsx'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -239,6 +240,7 @@ export function AlertsView() {
 
                     {/* Criterios activos */}
                     <div className="mt-3 flex flex-wrap gap-1.5">
+                      {closingFilterLabel(crit)&&<span className="chip bg-amber-50 text-amber-800">{closingFilterLabel(crit)}</span>}
                       {crit.classification_ti&&<ClassificationBadge value={crit.classification_ti}/>}
                       {crit.rubro && <RubroBadge rubro={crit.rubro} />}
                       {crit.tipo && <TipoObjetoBadge tipo={crit.tipo} />}

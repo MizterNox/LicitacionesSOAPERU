@@ -93,7 +93,7 @@ export default function DetailPanel({ bid }) {
             label="Valor estimado"
             value={bid.valor_estimado != null ? fmtPEN(bid.valor_estimado) : 'No disponible'}
           />
-          <div className="bg-white p-3"><TenderDeadlines bid={bid}/></div>
+          <div className="bg-white p-3"><TenderDeadlines bid={bid} full/></div>
           <Meta
             label="Objeto contractual"
             value={`${bid.tipo_objeto || 'Servicios'} · ${bid.tipo_proceso || bid.modalidad || 'SEACE'}`}

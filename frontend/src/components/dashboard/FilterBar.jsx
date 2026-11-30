@@ -13,9 +13,10 @@ import { SaveFilterModal } from './SaveFilterModal.jsx'
 const TIPOS = ['Todos', 'LP', 'CP', 'MS', 'AS', 'MC']
 const PLAZOS = [
   ['todas', 'Cualquier plazo'],
-  ['48h', 'Menos de 48 h'],
+  ['hoy', 'Cierra hoy'],
+  ['48h', 'Próximas 48 horas'],
   ['7d', 'Próximos 7 días'],
-  ['30d', 'Próximos 30 días'],
+  ['sin_confirmar', 'Sin plazo confirmado'],
 ]
 
 const SOAPERU_CHIPS = [
@@ -79,7 +80,10 @@ export default function FilterBar() {
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
         <button type="button" aria-pressed={f.soloMenores} onClick={()=>dispatch({type:'TOGGLE_SOLO_MENORES'})} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${f.soloMenores?'border-emerald-600 bg-emerald-600 text-white':'border-slate-200 bg-white text-slate-700'}`} title="Solo modalidad menor indicada por la fuente; el monto bajo no la confirma">Menores confirmados</button>
-        <button type="button" aria-pressed={f.plazo==='48h'} onClick={()=>set('plazo',f.plazo==='48h'?'todas':'48h')} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${f.plazo==='48h'?'border-amber-600 bg-amber-600 text-white':'border-slate-200 bg-white text-slate-700'}`}>Cierran ≤ 48 h</button>
+        <label className="space-y-1"><span className="field-label">Qué cierre buscar</span><select aria-label="Qué cierre buscar" className="field h-9 text-xs" value={f.cierreTipo||'ofertas'} onChange={event=>set('cierreTipo',event.target.value)}><option value="ofertas">Ofertas</option><option value="consultas">Consultas</option></select></label>
+        <label className="space-y-1"><span className="field-label">Cuándo cierra</span><select aria-label="Cuándo cierra" className="field h-9 text-xs" value={f.plazo} onChange={event=>set('plazo',event.target.value)}>{PLAZOS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <p className="w-full text-[11px] text-slate-500">Los próximos cierres excluyen fechas vencidas y procesos con estado terminal confirmado. Cualquier plazo incluye fechas desconocidas. Horarios de Perú.</p>
+        {f.cierreTipo!=='consultas'&&state.metrics?.diagnostics?.plazos?.ofertas?.con_fecha===0&&<p className="w-full rounded bg-amber-50 p-2 text-xs text-amber-900">No hay cierres de ofertas confirmados en los datos guardados. Puedes seleccionar Consultas para revisar sus cierres; son etapas distintas.</p>}
         {f.soloMenores&&<span className="text-[11px] text-slate-500">Referencia {uitInfo().year}: 8 UIT {uitInfo().limit==null?'sin configurar':`S/ ${uitInfo().limit.toLocaleString('es-PE')}`}</span>}
       </div>
 
@@ -277,18 +281,7 @@ export default function FilterBar() {
               </div>
             </div>
 
-            {/* Plazo / Fecha límite */}
-            <div>
-              <label htmlFor="f-plazo" className="field-label">Plazo de Ofertas</label>
-              <div className="relative">
-                <select id="f-plazo" value={f.plazo} onChange={(e) => set('plazo', e.target.value)} className="field appearance-none pr-8">
-                  {PLAZOS.map(([v, l]) => (
-                    <option key={v} value={v}>{l}</option>
-                  ))}
-                </select>
-                <Chevron />
-              </div>
-            </div>
+
 
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-slate-200/60 pt-2 text-[11px] text-slate-400">
