@@ -12,13 +12,13 @@ import { TopEntitiesTable } from './TopEntitiesTable.jsx'
 
 function MetricKpiCard({ title, value, subtitle, icon, iconColor, bgIcon }) {
   return (
-    <div className="card p-4 flex items-center justify-between">
-      <div>
+    <div className="analytics-metric card flex min-w-0 items-start justify-between gap-3 p-4">
+      <div className="min-w-0">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{title}</p>
-        <p className="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">{value}</p>
+        <p className="break-words text-lg font-extrabold text-slate-900 mt-1 tabular-nums">{value}</p>
         {subtitle && <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>}
       </div>
-      <span className={`grid h-11 w-11 place-items-center rounded-xl ${bgIcon} ${iconColor}`}>
+      <span className={`hidden h-9 w-9 shrink-0 place-items-center 2xl:grid rounded-xl ${bgIcon} ${iconColor}`}>
         <Icon name={icon} className="h-5 w-5" />
       </span>
     </div>
@@ -29,18 +29,18 @@ function AnalyticsSkeleton() {
   return (
     <div className="space-y-5 animate-pulse">
       {/* KPIs Skeleton */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="analytics-metrics">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="card h-24 bg-slate-100/60 rounded-xl" />
         ))}
       </div>
       {/* Charts Skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="card h-96 lg:col-span-2 bg-slate-100/60 rounded-xl" />
+      <div className="analytics-chart-grid">
+        <div className="card h-96 analytics-chart-main bg-slate-100/60 rounded-xl" />
         <div className="card h-96 bg-slate-100/60 rounded-xl" />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="card h-80 lg:col-span-2 bg-slate-100/60 rounded-xl" />
+      <div className="analytics-chart-grid">
+        <div className="card h-80 analytics-chart-main bg-slate-100/60 rounded-xl" />
         <div className="card h-80 bg-slate-100/60 rounded-xl" />
       </div>
     </div>
@@ -88,14 +88,14 @@ export function AnalyticsView() {
 
   if (loading && !summary) {
     return (
-      <div className="mx-auto max-w-[1560px] p-4 md:p-6">
+      <div className="page-shell analytics-page">
         <AnalyticsSkeleton />
       </div>
     )
   }
 
   return (
-    <div className="mx-auto max-w-[1560px] space-y-5 p-4 md:p-6">
+    <div className="page-shell analytics-page">
       {/* Header de la vista */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -109,7 +109,7 @@ export function AnalyticsView() {
         <button
           onClick={()=>loadData()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition-colors disabled:opacity-60"
+          className="btn-secondary self-start text-xs"
         >
           <Icon name="clock" className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Actualizar métricas
@@ -119,7 +119,7 @@ export function AnalyticsView() {
       <p className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">La suma de vigentes confirmados se informa por separado. Los gráficos aplican además su periodo mensual. <Link to="/dashboard" className="font-bold text-brand-700 underline">Editar filtros en Oportunidades</Link></p>
       {/* Alerta de error si ocurre */}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 flex items-center justify-between">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Icon name="alert-triangle" className="h-4 w-4 flex-shrink-0 text-red-500" />
             <span>{error}</span>
@@ -132,11 +132,11 @@ export function AnalyticsView() {
 
       {/* KPI Cards */}
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="analytics-metrics">
           <MetricKpiCard
             title="Convocatorias Analizadas"
             value={summary.total_convocatorias.toLocaleString()}
-            subtitle={`${summary.vigentes} actualmente vigentes`}
+            subtitle={`${summary.vigentes} vigentes confirmados`}
             icon="file-text"
             iconColor="text-brand-600"
             bgIcon="bg-brand-50"
@@ -170,8 +170,8 @@ export function AnalyticsView() {
 
       {summary&&<p className="text-xs text-slate-600">TI: {summary.clasificacion_ti?.TI??0} · No TI: {summary.clasificacion_ti?.NO_TI??0} · Por revisar: {summary.clasificacion_ti?.POR_REVISAR??0}. Vigentes confirmados: {summary.vigentes}; suma conocida: {summary.monto_vigentes_confirmados==null?'N/D':fmtPEN(summary.monto_vigentes_confirmados,2)} ({summary.montos_conocidos_vigentes} con monto).</p>}
       {/* Fila 1 de gráficos: Gráfico temporal apilado + Dona de Rubros */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2">
+      <div className="analytics-chart-grid">
+        <div className="analytics-chart-main">
           <MonthlyVolumeChart
             data={monthlyData}
             grupos={grupos}
@@ -187,8 +187,8 @@ export function AnalyticsView() {
       </div>
 
       {/* Fila 2 de gráficos: Tendencia de montos + Ranking de Entidades */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2">
+      <div className="analytics-chart-grid">
+        <div className="analytics-chart-main">
           <AmountTrendChart data={monthlyData} />
         </div>
         <div>

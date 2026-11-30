@@ -68,7 +68,7 @@ export function RubroDonutChart({ data }) {
   return (
     <div className="card p-5 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
               <Icon name="tag" className="h-4 w-4" />
@@ -81,17 +81,17 @@ export function RubroDonutChart({ data }) {
 
           {/* Toggle Cantidad vs Monto */}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
-            <button
+            <button aria-label="Distribución por cantidad" aria-pressed={metric==='count'}
               onClick={() => setMetric('count')}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all ${
+              className={`rounded-md px-2 py-0.5 text-[11px] min-h-9 font-semibold transition-all ${
                 metric === 'count' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
               N°
             </button>
-            <button
+            <button aria-label="Distribución por monto" aria-pressed={metric==='monto'}
               onClick={() => setMetric('monto')}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all ${
+              className={`rounded-md px-2 py-0.5 text-[11px] min-h-9 font-semibold transition-all ${
                 metric === 'monto' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
               }`}
             >

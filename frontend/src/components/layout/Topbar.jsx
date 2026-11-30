@@ -31,8 +31,8 @@ export default function Topbar() {
     ? (() => {
         try {
           const d = new Date(lastRun.iniciado_en)
-          const fStr = d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-          const hStr = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })
+          const fStr = d.toLocaleDateString('es-PE', {timeZone:'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' })
+          const hStr = d.toLocaleTimeString('es-PE', {timeZone:'America/Lima', hour: '2-digit', minute: '2-digit' })
           const g = lastRun.total_guardados != null ? ` · ${lastRun.total_guardados} reg.` : ''
           return `Última consulta: ${fStr} ${hStr}${g}`
         } catch {

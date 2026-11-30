@@ -1,480 +1,542 @@
-import {ProcessFreshness,ParticipationGuide,ParticipationLink} from '../components/dashboard/ProcessContext.jsx'
-import {TenderDeadlines,BasesAccess} from '../components/dashboard/TenderAccess.jsx'
-import {basesDocuments,documentFormat,officialDocumentUrl,SEACE_SEARCH} from '../lib/tenderPresentation.js'
-import {AssessmentDetails} from '../components/dashboard/Assessment.jsx'
-// Vista de Detalle Completa y Compartible de Licitación (/licitaciones/:ocid)
-// Diseño B2B corporativo de alta confiabilidad con 5 pestañas de inspección técnica.
-
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
-import { useApp } from '../store/AppState.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../store/AuthContext.jsx'
 import { tendersApi } from '../lib/api.js'
+import {
+  basesDocuments,
+  documentFormat,
+  officialDocumentUrl,
+  SEACE_SEARCH,
+  deadlinePresentation,
+} from '../lib/tenderPresentation.js'
+import { fmtPEN } from '../utils/format.js'
 import { Icon } from '../components/ui/Icon.jsx'
 import { DetailSkeleton } from '../components/ui/Skeleton.jsx'
-import { ScoreRing, TypeBadge, StatusBadge, RubroBadge, SoaPeruTagBadge, scoreTier } from '../components/dashboard/badges.jsx'
+import SectionTabs from '../components/ui/SectionTabs.jsx'
+import {
+  AssessmentDetails,
+  ClassificationBadge,
+} from '../components/dashboard/Assessment.jsx'
+import {
+  TypeBadge,
+  StatusBadge,
+  ScoreRing,
+} from '../components/dashboard/badges.jsx'
+import {
+  ProcessFreshness,
+  ParticipationGuide,
+} from '../components/dashboard/ProcessContext.jsx'
+import { TenderDeadlines } from '../components/dashboard/TenderAccess.jsx'
 import Timeline from '../components/dashboard/Timeline.jsx'
-import { fmtPEN, fmtDate } from '../utils/format.js'
+
+function Items({ items = [] }) {
+  if (!items.length)
+    return (
+      <p className="empty-message">
+        No hay ítems individuales en los datos guardados. Consulta el
+        requerimiento en las bases oficiales.
+      </p>
+    )
+  return (
+    <>
+      <div className="detail-items-cards space-y-3">
+        {items.map((item, index) => (
+          <article
+            key={item.id || index}
+            className="rounded-xl border border-slate-200 p-4"
+          >
+            <h3 className="text-sm font-semibold text-slate-900">
+              Ítem {index + 1}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+              {item.descripcion || 'Descripción no informada'}
+            </p>
+            <dl className="item-facts mt-3">
+              <div>
+                <dt>CUBSO</dt>
+                <dd>{item.codigo_cubso || 'No informado'}</dd>
+              </div>
+              <div>
+                <dt>Cantidad</dt>
+                <dd>{item.cantidad ?? 'No informada'}</dd>
+              </div>
+              <div>
+                <dt>Unidad</dt>
+                <dd>{item.unidad || 'No informada'}</dd>
+              </div>
+              <div>
+                <dt>Estado del ítem</dt>
+                <dd>{item.estado || 'Sin confirmar'}</dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+      <div className="detail-items-table">
+        <table className="w-full table-fixed text-left text-xs">
+          <caption className="sr-only">Ítems del requerimiento</caption>
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <th className="w-12 p-3">Ítem</th>
+              <th className="w-32 p-3">CUBSO</th>
+              <th className="p-3">Descripción</th>
+              <th className="w-20 p-3">Cantidad</th>
+              <th className="w-20 p-3">Unidad</th>
+              <th className="w-28 p-3">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr
+                key={item.id || index}
+                className="border-b border-slate-100 align-top"
+              >
+                <td className="p-3">{index + 1}</td>
+                <td className="p-3 font-mono">
+                  {item.codigo_cubso || 'No informado'}
+                </td>
+                <td className="p-3 leading-relaxed">
+                  {item.descripcion || 'Descripción no informada'}
+                </td>
+                <td className="p-3 tabular-nums">{item.cantidad ?? '—'}</td>
+                <td className="p-3">{item.unidad || 'No informada'}</td>
+                <td className="p-3">{item.estado || 'Sin confirmar'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+function Documents({ documents = [] }) {
+  if (!documents.length)
+    return (
+      <div className="empty-message">
+        <p>No hay documentos directos en los datos guardados.</p>
+        <a
+          className="mt-3 inline-flex font-semibold text-brand-700 underline"
+          href={SEACE_SEARCH}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Buscar en el portal oficial SEACE
+        </a>
+      </div>
+    )
+  return (
+    <div className="document-grid">
+      {documents.map((doc, index) => {
+        const url = officialDocumentUrl(doc.url)
+        return (
+          <article key={doc.id || index} className="document-card">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                <Icon name="file-text" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="break-words text-sm font-semibold leading-relaxed text-slate-900">
+                  {doc.nombre || 'Documento oficial'}
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  {documentFormat(doc)}
+                </p>
+                {doc.actualizado && (
+                  <p className="mt-1 break-words text-xs text-slate-500">
+                    Actualización informada:{' '}
+                    {deadlinePresentation(doc.actualizado).label}
+                  </p>
+                )}
+              </div>
+            </div>
+            {url ? (
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary mt-4 self-start text-xs"
+                aria-label={`Abrir documento: ${doc.nombre || 'Documento oficial'}`}
+              >
+                <Icon name="external-link" className="h-4 w-4" />
+                Abrir documento oficial
+              </a>
+            ) : (
+              <p className="mt-4 text-xs text-slate-500">
+                Enlace directo sin confirmar. Revisa el portal oficial.
+              </p>
+            )}
+          </article>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function TenderDetailView() {
   const { ocid } = useParams()
-  const navigate = useNavigate()
-  const { state } = useApp()
+  const { hash } = useLocation()
   const { isAdmin } = useAuth()
-
-  const [bid, setBid] = useState(() => {
-    return state.convocatorias?.find((c) => c.ocid === ocid || c.id === ocid) || null
-  })
-  const [loading, setLoading] = useState(!bid)
-  const [error, setError] = useState(null)
-  const [activeTab, setActiveTab] = useState('resumen')
-  const [copied, setCopied] = useState(false)
-  const [showOriginal, setShowOriginal] = useState(false)
-
-  // Cargar detalle completo desde la API para asegurar frescura de datos
+  const [bid, setBid] = useState(null),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(null)
+  const [activeTab, setActiveTab] = useState('resumen'),
+    [expandedTitle, setExpandedTitle] = useState(false)
+  const [copyStatus, setCopyStatus] = useState(''),
+    [retry, setRetry] = useState(0)
+  const navigation = useRef(null),
+    copyTimer = useRef(null)
+  useEffect(() => () => clearTimeout(copyTimer.current), [])
   useEffect(() => {
-    let isMounted = true
-    const fetchDetail = async () => {
-      try {
-        const data = await tendersApi.getLicitacionDetail(ocid)
-        if (isMounted) {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    setBid(null)
+    setActiveTab('resumen')
+    setExpandedTitle(false)
+    setCopyStatus('')
+    tendersApi
+      .getLicitacionDetail(ocid, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
           setBid(data)
           setLoading(false)
         }
-      } catch (err) {
-        if (isMounted) {
-          setError(err.message || 'No se pudo cargar la licitación solicitada.')
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setError(err.message || 'No se pudo cargar la ficha.')
           setLoading(false)
         }
-      }
+      })
+    return () => controller.abort()
+  }, [ocid, retry])
+  useEffect(() => {
+    if (hash === '#participacion') setActiveTab('participacion')
+  }, [hash, ocid])
+  const copy = async (text, message) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyStatus(message)
+    } catch {
+      setCopyStatus(
+        'No se pudo copiar. Puedes seleccionar y copiar el texto manualmente.',
+      )
     }
-
-    fetchDetail()
-    return () => {
-      isMounted = false
-    }
-  }, [ocid])
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2500)
+    clearTimeout(copyTimer.current)
+    copyTimer.current = setTimeout(() => setCopyStatus(''), 4000)
   }
-
-  if (loading) {
+  const showParticipation = () => {
+    setActiveTab('participacion')
+    navigation.current?.scrollIntoView({ block: 'start' })
+    const target = navigation.current?.querySelector('select')
+    if (target?.getClientRects().length) target.focus({ preventScroll: true })
+  }
+  if (loading)
     return (
-      <div className="mx-auto max-w-[1280px] p-4 md:p-6">
+      <div className="page-shell">
         <DetailSkeleton />
       </div>
     )
-  }
-
-  if (error || !bid) {
+  if (error || !bid)
     return (
-      <div className="mx-auto max-w-lg p-8 text-center my-12 card space-y-4">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-50 text-red-600">
-          <Icon name="alert-triangle" className="h-6 w-6" />
-        </span>
-        <h2 className="text-lg font-bold text-slate-900">Licitación no encontrada</h2>
-        <p className="text-sm text-slate-500">{error || `El proceso con OCID ${ocid} no existe en el sistema.`}</p>
-        <button onClick={() => navigate('/dashboard')} className="btn-primary mx-auto">
-          <Icon name="arrow-left" className="h-4 w-4" /> Volver al Dashboard
-        </button>
+      <div className="page-shell">
+        <section
+          className="card mx-auto max-w-lg space-y-4 p-6 text-center"
+          role="alert"
+        >
+          <Icon
+            name="alert-triangle"
+            className="mx-auto h-9 w-9 text-amber-600"
+          />
+          <h1 className="text-lg font-bold">No pudimos abrir esta ficha</h1>
+          <p className="break-words text-sm text-slate-600">
+            {error || 'El proceso no está disponible.'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Reintentar
+            </button>
+            <Link className="btn-secondary" to="/dashboard">
+              Volver a oportunidades
+            </Link>
+          </div>
+        </section>
       </div>
     )
-  }
-
-  const effectiveScore = bid.relevance_score ?? bid.match_score ?? 0
-  const tier = scoreTier(effectiveScore, bid.primary_tag)
-  const matchTone = tier.text
-  const matchLabel = tier.label
-  const bases=basesDocuments(bid)
-
+  const bases = basesDocuments(bid)
+  const tabs = [
+    { id: 'resumen', label: 'Resumen', icon: 'file-text' },
+    {
+      id: 'items',
+      label: `Requerimientos (${bid.items?.length || 0})`,
+      icon: 'box',
+    },
+    { id: 'cronograma', label: 'Cronograma y plazos', icon: 'clock' },
+    {
+      id: 'documentos',
+      label: `Documentos (${bid.documentos?.length || 0})`,
+      icon: 'file-text',
+    },
+    { id: 'participacion', label: 'Cómo participar', icon: 'gavel' },
+    ...(isAdmin
+      ? [{ id: 'tecnico', label: 'Datos técnicos', icon: 'code' }]
+      : []),
+  ]
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 p-4 md:p-6">
-      {/* Breadcrumb de navegación */}
-      <nav className="flex items-center gap-2 text-xs font-medium text-slate-500" aria-label="Breadcrumb">
-        <Link to="/dashboard" className="hover:text-brand-600 transition-colors">
+    <div className="page-shell tender-detail">
+      <nav
+        aria-label="Ruta de la ficha"
+        className="flex min-w-0 items-center gap-2 text-xs text-slate-500"
+      >
+        <Link
+          to="/dashboard"
+          className="shrink-0 font-semibold text-brand-700 hover:underline"
+        >
           Oportunidades
         </Link>
-        <Icon name="chevron-right" className="h-3.5 w-3.5 text-slate-400" />
-        <span className="text-slate-800 font-semibold font-mono truncate max-w-[240px] sm:max-w-none">
-          {bid.codigo_seace || bid.ocid}
-        </span>
+        <Icon name="chevron-right" className="h-3 w-3 shrink-0" />
+        <span className="truncate font-mono">{bid.codigo_seace || ocid}</span>
       </nav>
-
-      {/* Cabecera Principal (Hero Card) */}
-      <section className="card overflow-hidden bg-white shadow-sm border border-slate-200">
-        <div className="p-5 md:p-6 space-y-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2.5 min-w-0 flex-1">
-              {/* Badges de clasificación */}
-              <div className="flex flex-wrap items-center gap-2">
-                <TypeBadge tipo={bid.tipo_proceso} />
-                <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  {bid.codigo_seace}
-                </span>
-                <StatusBadge estado={bid.estado} />
-                {bid.primary_tag && <SoaPeruTagBadge tag={bid.primary_tag} />}
-                {(bid.is_minor_contract || bid.es_menor_cuantia) && (
-                  <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-300">
-                    <Icon name="zap" className="h-3 w-3 text-emerald-600" /> ≤ 8 UIT (Menor Cuantía)
-                  </span>
-                )}
-                {bid.rubro && <RubroBadge rubro={bid.rubro} />}
-              </div>
-
-              {/* Título de la licitación */}
-              <h1 className="text-lg font-bold text-slate-900 leading-snug sm:text-xl lg:text-2xl">
-                {bid.objeto}
-              </h1>
-
-              {/* Entidad convocante y ubicación */}
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
-                <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-                  <Icon name="building-2" className="h-4 w-4 text-brand-600" />
-                  {bid.entidad}
-                </span>
-                {bid.entidad_ruc && (
-                  <span className="font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
-                    RUC: {bid.entidad_ruc}
-                  </span>
-                )}
-                <span className="text-slate-300">·</span>
-                <span className="flex items-center gap-1 text-slate-500">
-                  <Icon name="map-pin" className="h-3.5 w-3.5" />
-                  {bid.region || 'Nacional'}
-                </span>
-                <span className="text-slate-300">·</span>
-                <span>Publicado el {fmtDate(bid.fecha_publicacion)}</span>
-              </div>
-            </div>
-
-            {/* Match IA y Acciones rápidas */}
-            <div className="flex flex-wrap items-center gap-3 shrink-0 lg:flex-col lg:items-end">
-              <div className="flex items-center gap-3 rounded-xl border border-brand-100 bg-brand-50/70 p-3 shadow-xs">
-                <ScoreRing p={effectiveScore} primaryTag={bid.primary_tag} className="h-10 w-10" />
-                <div className="leading-tight">
-                  <div className="flex items-center gap-1 text-xs font-bold text-brand-900">
-                    <Icon name="sparkles" className="h-3.5 w-3.5 text-brand-500" /> Afinidad TI
-                  </div>
-                  <span className={`text-[11px] font-semibold ${matchTone}`}>{matchLabel}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
-                  title="Copiar enlace compartible al portapapeles"
-                >
-                  <Icon name={copied ? 'check' : 'copy'} className={`h-3.5 w-3.5 ${copied ? 'text-emerald-600' : 'text-slate-500'}`} />
-                  <span>{copied ? '¡Enlace copiado!' : 'Compartir'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Grid de Metadatos Principales */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 border-t border-slate-100 pt-4 text-xs">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Valor Estimado</span>
-              <span className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums block">
-                {bid.valor_estimado != null ? fmtPEN(bid.valor_estimado) : 'N/D'}
-              </span>
-            </div>
-            <div className="detail-schedule order-last col-span-full rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <TenderDeadlines bid={bid} full/>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Objeto de Contratación</span>
-              <span className="mt-1 text-sm font-bold text-slate-800 block">
-                {bid.tipo_objeto || 'Servicios'}
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">CUI / Identificador</span>
-              <span className="mt-1 text-sm font-bold text-slate-800 font-mono block">
-                {bid.cui || 'No aplica'}
-              </span>
-            </div>
-          </div>
+      <header className="card space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge estado={bid.estado} />
+          <TypeBadge tipo={bid.tipo_proceso} />
+          <ClassificationBadge value={bid.classification_ti} />
         </div>
-
-        <div className="space-y-3 border-t border-slate-100 px-5 py-3"><ProcessFreshness bid={bid}/><BasesAccess bid={bid}/><button type="button" onClick={()=>setActiveTab('participacion')} className="btn-secondary text-xs">Ver cómo participar</button></div>
-
-        {/* Pestañas de Navegación del Detalle */}
-        <div className="flex border-t border-slate-200 bg-slate-50 px-4 md:px-6 overflow-x-auto scroll-thin">
-          {[
-            { id: 'resumen', label: 'Resumen y clasificación', icon: 'sparkles' },
-            { id: 'items', label: `Requerimientos e Ítems (${bid.items?.length || 0})`, icon: 'box' },
-            { id: 'cronograma', label: 'Cronograma & Plazos', icon: 'clock' },
-            { id: 'participacion', label: 'Cómo participar', icon: 'gavel' },
-            { id: 'documentos', label: `Documentos Oficiales (${bid.documentos?.length || 0})`, icon: 'file-text' },
-            ...(isAdmin ? [{ id: 'tecnico', label: 'Ficha Técnica OCDS', icon: 'code' }] : []),
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-colors whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'border-brand-600 text-brand-700 bg-white'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Icon name={tab.icon} className="h-4 w-4" />
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Contenido de las Pestañas */}
-      <section className="space-y-4">
-        <AssessmentDetails bid={bid}/>
-        {activeTab==='participacion'&&<ParticipationGuide bid={bid}/>}
-        {/* Pestaña 1: Resumen y clasificación */}
-        {activeTab === 'resumen' && (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="card p-5 space-y-4 lg:col-span-2">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Icon name="file-text" className="h-4 w-4 text-brand-600" />
-                Descripción del Requerimiento
-              </h2>
-              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 text-sm text-slate-700 leading-relaxed">
-                {bid.descripcion_limpia || bid.objeto}
-              </div>
-
-              {/* Comparador con texto original crudo (solo administradores) */}
-              {isAdmin && bid.descripcion_original && bid.descripcion_original !== bid.descripcion_limpia && (
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowOriginal(!showOriginal)}
-                    className="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1.5"
-                  >
-                    <Icon name="eye" className="h-3.5 w-3.5" />
-                    {showOriginal ? 'Ocultar texto crudo de la fuente' : 'Auditar texto original sin procesar (OECE / SEACE)'}
-                  </button>
-                  {showOriginal && (
-                    <div className="mt-2 rounded-xl border border-slate-200 bg-slate-100/80 p-3 font-mono text-xs text-slate-600 leading-relaxed max-h-48 overflow-y-auto">
-                      <p className="font-bold text-[10px] uppercase text-slate-400 mb-1">Payload original crudo:</p>
-                      {bid.descripcion_original}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Palabras clave extraídas */}
-              {bid.palabras_clave && bid.palabras_clave.length > 0 && (
-                <div className="pt-2">
-                  <span className="text-xs font-bold text-slate-500 block mb-2">Términos detectados por reglas:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {bid.palabras_clave.map((kw) => (
-                      <span key={kw} className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 border border-slate-200">
-                        #{kw}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Tarjeta de Justificación IA */}
-            <div className="card p-5 space-y-4 bg-gradient-to-br from-ink-950 to-slate-900 text-white relative overflow-hidden">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-500/20 blur-2xl" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-300 flex items-center gap-2">
-                <Icon name="sparkles" className="h-4 w-4" />
-                Evidencia de clasificación
-              </h2>
-              <ul className="space-y-2.5 text-xs text-slate-200 leading-relaxed">
-                {(bid.motivos_ia || []).map((m, idx) => (
-                  <li key={idx} className="flex gap-2">
-                    <span className="mt-0.5 shrink-0 text-emerald-400">
-                      <Icon name="check" className="h-4 w-4" />
-                    </span>
-                    <span>{m}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <p className="border-t border-white/10 pt-3 text-xs text-slate-300">Puntaje por reglas de 0 a 100. No estima una probabilidad.</p>
-            </div>
-          </div>
-        )}
-
-        {/* Pestaña 2: Requerimientos e Ítems OCDS */}
-        {activeTab === 'items' && (
-          <div className="card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Desglose de Ítems del Proceso (CUBSO)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Catálogo Único de Bienes, Servicios y Obras registrado en las bases del Estado.
-                </p>
-              </div>
-            </div>
-
-            {bid.items && bid.items.length > 0 ? (
-              <div className="overflow-x-auto scroll-thin">
-                <table className="w-full min-w-[650px] text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 font-bold text-slate-500 uppercase text-[10px]">
-                      <th className="px-3 py-2">Ítem</th>
-                      <th className="px-3 py-2">Código CUBSO</th>
-                      <th className="px-3 py-2">Descripción del Requerimiento</th>
-                      <th className="px-3 py-2 text-right">Cantidad</th>
-                      <th className="px-3 py-2">Unidad</th>
-                      <th className="px-3 py-2">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {bid.items.map((it, idx) => (
-                      <tr key={it.id || idx} className="hover:bg-slate-50/60">
-                        <td className="px-3 py-2.5 font-bold text-slate-700">#{idx + 1}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-800 font-semibold">
-                          {it.codigo_cubso || 'N/E'}
-                        </td>
-                        <td className="px-3 py-2.5 font-medium text-slate-800 leading-snug">
-                          {it.descripcion || 'Sin descripción detallada'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-slate-900 tabular-nums">
-                          {it.cantidad != null ? it.cantidad : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          {it.unidad || 'UND'}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                            {it.estado || 'Sin confirmar'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-xs">
-                No se registraron ítems individuales en el release OCDS; consulta las bases completas del proceso.
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Pestaña 3: Cronograma & Plazos */}
-        {activeTab === 'cronograma' && (
-          <div className="card p-5 space-y-5">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Cronograma del Procedimiento</h2>
-              <p className="text-xs text-slate-500">
-                Fases de convocatoria, consultas y presentación electrónica de ofertas.
-              </p>
-            </div>
-            <Timeline bid={bid} />
-          </div>
-        )}
-
-        {/* Pestaña 4: Documentos Oficiales */}
-        {activeTab === 'documentos' && (
-          <div className="card p-5 space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Documentos y Bases del Proceso</h2>
-              <p className="text-xs text-slate-500">
-                Archivos oficiales publicados en la plataforma de contrataciones abiertas del Estado.
-              </p>
-            </div>
-
-            {bid.documentos && bid.documentos.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {bid.documentos.map((doc, idx) => (
-                  <div key={doc.id || idx} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 bg-white hover:border-brand-300 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600">
-                        <Icon name="file-text" className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-slate-800 leading-snug">{doc.nombre}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {documentFormat(doc)} {doc.actualizado ? `· ${doc.actualizado}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    {officialDocumentUrl(doc.url) ? (
-                      <a
-                        href={officialDocumentUrl(doc.url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-secondary h-8 px-2.5 text-xs shrink-0 flex items-center gap-1 shadow-xs"
-                      >
-                        <Icon name="download" className="h-3.5 w-3.5" /> Descargar
-                      </a>
-                    ) : (
-                      <span className="text-[11px] text-slate-400 italic shrink-0">En portal SEACE</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-xs">
-                No hay documentos directos en el release; accede al portal SEACE para descargar las bases.
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Pestaña 5: Ficha Técnica OCDS (solo administradores) */}
-        {isAdmin && activeTab === 'tecnico' && (
-          <div className="card p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 font-mono">Payload JSON OCDS (Open Contracting Data Standard)</h2>
-                <p className="text-xs text-slate-500">Estructura oficial extraída desde la API del OECE.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard.writeText(JSON.stringify(bid.raw_payload || bid, null, 2))}
-                className="btn-secondary h-8 text-xs flex items-center gap-1"
-              >
-                <Icon name="copy" className="h-3.5 w-3.5" /> Copiar JSON
-              </button>
-            </div>
-            <pre className="max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-slate-900 p-4 font-mono text-[11px] text-emerald-400 scroll-thin leading-relaxed">
-              {JSON.stringify(bid.raw_payload || bid, null, 2)}
-            </pre>
-          </div>
-        )}
-      </section>
-
-      {/* Barra de Acciones Fijas Inferiores */}
-      <footer className="detail-actions lg:sticky lg:bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-md">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="btn-ghost h-9 px-3 text-xs flex items-center gap-1"
+        <p className="break-words font-mono text-xs font-semibold text-brand-700">
+          {bid.codigo_seace || ocid}
+        </p>
+        <div>
+          <h1
+            className={`break-words text-lg font-bold leading-snug tracking-tight text-slate-900 sm:text-2xl ${expandedTitle ? '' : 'line-clamp-4'}`}
           >
-            <Icon name="arrow-left" className="h-4 w-4" /> Regresar
-          </button>
+            {bid.objeto}
+          </h1>
+          {bid.objeto?.length > 170 && (
+            <button
+              type="button"
+              aria-expanded={expandedTitle}
+              onClick={() => setExpandedTitle((value) => !value)}
+              className="mt-2 min-h-9 text-xs font-semibold text-brand-700 underline"
+            >
+              {expandedTitle ? 'Mostrar título breve' : 'Ver título completo'}
+            </button>
+          )}
         </div>
-
-        <div className="flex items-center gap-2.5">
+        <div className="space-y-1 text-sm text-slate-600">
+          <p className="font-semibold text-slate-800">{bid.entidad}</p>
+          <p>
+            {bid.region || 'Región no informada'}
+            {bid.entidad_ruc ? ` · RUC ${bid.entidad_ruc}` : ''}
+          </p>
+        </div>
+        <div className="tender-actions flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
           <a
-            href={
-              bases[0]?.url || SEACE_SEARCH
-            }
+            href={bases[0]?.url || SEACE_SEARCH}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary h-9 px-4 text-xs flex items-center gap-1.5 shadow-sm"
+            className="btn-primary text-xs"
           >
-            <Icon name="download" className="h-4 w-4" /> {bases.length?`Ver bases oficiales · ${documentFormat(bases[0])}`:'Buscar bases en SEACE'}
+            <Icon name="external-link" className="h-4 w-4" />
+            {bases.length
+              ? `Ver bases · ${documentFormat(bases[0])}`
+              : 'Buscar bases en SEACE'}
           </a>
-          <div className="max-w-sm space-y-1"><ParticipationLink bid={bid} className="btn-secondary h-auto px-3 py-2 text-xs text-center"/><p className="text-[10px] text-slate-500">Abre accesos oficiales generales, no la ficha individual. Consulta la pestaña Cómo participar.</p></div>
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            onClick={showParticipation}
+          >
+            Cómo participar
+          </button>
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => copy(window.location.href, 'Enlace copiado')}
+          >
+            <Icon name="copy" className="h-4 w-4" />
+            Compartir
+          </button>
         </div>
-      </footer>
+        <p className="hidden text-xs text-slate-500 sm:block">
+          Las bases y la participación se consultan en los canales oficiales.
+        </p>
+        {copyStatus && (
+          <p role="status" className="text-xs font-semibold text-brand-700">
+            {copyStatus}
+          </p>
+        )}
+      </header>
+      <div className="tender-detail-grid">
+        <aside
+          className="tender-facts card p-4 sm:p-5"
+          aria-label="Datos clave del proceso"
+        >
+          <h2 className="text-sm font-bold text-slate-900">Datos clave</h2>
+          <dl className="item-facts mt-4">
+            <div>
+              <dt>Monto estimado</dt>
+              <dd className="text-base font-bold">
+                {bid.valor_estimado != null
+                  ? fmtPEN(bid.valor_estimado)
+                  : 'Sin informar'}
+              </dd>
+            </div>
+            <div>
+              <dt>Objeto contractual</dt>
+              <dd>{bid.tipo_objeto || 'Sin informar'}</dd>
+            </div>
+            {bid.cui && (
+              <div>
+                <dt>CUI</dt>
+                <dd>{bid.cui}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <TenderDeadlines bid={bid} />
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              Hora de Perú. El cierre de consultas no confirma el plazo para
+              presentar ofertas.
+            </p>
+          </div>
+          <details className="mt-4 border-t border-slate-100 pt-4">
+            <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+              Fechas y procedencia de los datos
+            </summary>
+            <div className="mt-3">
+              <ProcessFreshness bid={bid} />
+            </div>
+          </details>
+        </aside>
+        <div className="min-w-0" ref={navigation}>
+          <SectionTabs
+            items={tabs}
+            value={activeTab}
+            onChange={setActiveTab}
+            label="Sección de la ficha"
+          >
+            {activeTab === 'resumen' && (
+              <div className="space-y-4">
+                <section className="card space-y-4 p-4 sm:p-5">
+                  <h2 className="section-heading">
+                    Descripción del requerimiento
+                  </h2>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                    {bid.descripcion_limpia || bid.objeto}
+                  </p>
+                  {bid.palabras_clave?.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {bid.palabras_clave.map((word) => (
+                        <span
+                          key={word}
+                          className="chip bg-slate-100 text-slate-700"
+                        >
+                          {word}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-xs leading-relaxed text-slate-500">
+                    Descripción registrada en la fuente. Los requisitos
+                    completos y sus acreditaciones se revisan en las bases
+                    oficiales.
+                  </p>
+                </section>
+                <section className="card space-y-4 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ScoreRing
+                      p={bid.relevance_score ?? bid.match_score ?? 0}
+                      primaryTag={bid.primary_tag}
+                      className="h-10 w-10"
+                    />
+                    <div>
+                      <h2 className="section-heading">
+                        Clasificación y afinidad TI
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Evaluación por reglas sobre los datos disponibles.
+                      </p>
+                    </div>
+                  </div>
+                  <AssessmentDetails bid={bid} />
+                </section>
+                {isAdmin && bid.descripcion_original && (
+                  <details className="card p-4">
+                    <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+                      Auditar descripción original de la fuente
+                    </summary>
+                    <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-slate-600">
+                      {bid.descripcion_original}
+                    </p>
+                  </details>
+                )}
+              </div>
+            )}
+            {activeTab === 'items' && (
+              <section className="card space-y-4 p-4 sm:p-5">
+                <h2 className="section-heading">Requerimientos e ítems</h2>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Ítems informados por la fuente; consulta las bases para
+                  revisar exigencias y acreditaciones.
+                </p>
+                <Items items={bid.items} />
+              </section>
+            )}
+            {activeTab === 'cronograma' && (
+              <section className="card space-y-4 p-4 sm:p-5">
+                <h2 className="section-heading">Cronograma y plazos</h2>
+                <Timeline bid={bid} />
+              </section>
+            )}
+            {activeTab === 'documentos' && (
+              <section className="card space-y-4 p-4 sm:p-5">
+                <h2 className="section-heading">Documentos oficiales</h2>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Revisa las versiones y modificaciones publicadas. Los
+                  documentos se abren en el portal oficial.
+                </p>
+                <Documents documents={bid.documentos} />
+              </section>
+            )}
+            {activeTab === 'participacion' && <ParticipationGuide bid={bid} />}
+            {isAdmin && activeTab === 'tecnico' && (
+              <section className="card space-y-4 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="section-heading">Datos técnicos OCDS</h2>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    onClick={() =>
+                      copy(
+                        JSON.stringify(bid.raw_payload || bid, null, 2),
+                        'JSON copiado',
+                      )
+                    }
+                  >
+                    Copiar JSON
+                  </button>
+                </div>
+                <pre
+                  tabIndex={0}
+                  aria-label="Datos JSON del proceso"
+                  className="max-h-[60dvh] overflow-auto rounded-xl bg-slate-900 p-4 text-[11px] leading-relaxed text-emerald-300"
+                >
+                  {JSON.stringify(bid.raw_payload || bid, null, 2)}
+                </pre>
+              </section>
+            )}
+          </SectionTabs>
+        </div>
+      </div>
+      <Link to="/dashboard" className="btn-secondary text-xs">
+        <Icon name="arrow-left" className="h-4 w-4" />
+        Volver a oportunidades
+      </Link>
     </div>
   )
 }

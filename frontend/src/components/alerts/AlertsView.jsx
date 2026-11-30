@@ -1,3 +1,5 @@
+import {deadlinePresentation} from '../../lib/tenderPresentation.js'
+import SectionTabs from '../ui/SectionTabs.jsx'
 import {closingFilterLabel} from '../../../../shared/schedule.js'
 import {ClassificationBadge} from '../dashboard/Assessment.jsx'
 import { useState, useEffect } from 'react'
@@ -97,15 +99,15 @@ export function AlertsView() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-[1560px] p-4 md:p-6">
+      <div className="page-shell alerts-page">
         <div className="card grid min-h-[60vh] place-items-center p-8 text-center">
           <div className="max-w-md space-y-4">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">
               <Icon name="bell" className="h-7 w-7" />
             </span>
-            <h2 className="text-lg font-bold text-slate-900">Alertas Personalizadas por Correo</h2>
+            <h2 className="text-lg font-bold text-slate-900">Tus búsquedas, en un solo lugar</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Inicia sesión o crea una cuenta gratuita para guardar filtros de búsqueda y recibir alertas automáticas cada vez que se publiquen nuevas contrataciones del SEACE que coincidan con tus rubros.
+              Inicia sesión o crea una cuenta gratuita para guardar filtros de búsqueda y consultar tus coincidencias. El envío por correo depende de la configuración del servicio.
             </p>
             <div className="pt-2">
               <button onClick={() => openAuthModal('login')} className="btn-primary">
@@ -119,15 +121,15 @@ export function AlertsView() {
   }
 
   return (
-    <div className="mx-auto max-w-[1560px] space-y-5 p-4 md:p-6">
+    <div className="page-shell alerts-page">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Alertas IA y Búsquedas Guardadas
+            Búsquedas guardadas y alertas
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitoreo proactivo de licitaciones con notificación automática a <strong className="text-slate-800">{user?.email}</strong>.
+            Guarda criterios y consulta coincidencias. Cuenta: <strong className="text-slate-800">{user?.email}</strong>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -176,30 +178,8 @@ export function AlertsView() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab('filtros')}
-          className={`border-b-2 px-4 py-2 text-xs font-bold transition-colors ${
-            activeTab === 'filtros'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Mis Búsquedas Guardadas ({filters.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('historial')}
-          className={`border-b-2 px-4 py-2 text-xs font-bold transition-colors ${
-            activeTab === 'historial'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Historial de Alertas ({history.length})
-        </button>
-      </div>
-
+      {error&&<div role="alert" className="card space-y-3 border-red-200 p-4 text-sm text-red-700"><p>{error}</p><button type="button" className="btn-secondary" onClick={loadAlertsData}>Reintentar</button></div>}
+      <SectionTabs items={[{id:'filtros',label:`Búsquedas (${filters.length})`,icon:'search'},{id:'historial',label:`Historial (${history.length})`,icon:'bell'}]} value={activeTab} onChange={setActiveTab} label="Sección de búsquedas">
       {loading ? (
         <div className="card p-12 text-center text-slate-400">
           <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
@@ -208,7 +188,7 @@ export function AlertsView() {
       ) : activeTab === 'filtros' ? (
         /* Lista de filtros guardados */
         filters.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="saved-search-grid">
             {filters.map((filter) => {
               const crit = filter.filtros || {}
               return (
@@ -222,11 +202,11 @@ export function AlertsView() {
                     {/* Fila superior: Nombre y acciones */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-slate-900 truncate" title={filter.nombre}>
+                        <h3 className="break-words text-sm font-bold text-slate-900" title={filter.nombre}>
                           {filter.nombre}
                         </h3>
                         <span className="text-[10px] text-slate-400">
-                          {filter.coincidencias_actuales} oportunidades activas encontradas
+                          {filter.coincidencias_actuales} coincidencias actuales
                         </span>
                       </div>
                       <button
@@ -257,7 +237,7 @@ export function AlertsView() {
                   </div>
 
                   {/* Controles de alerta al pie */}
-                  <div className="mt-4 border-t border-slate-100 pt-3 flex items-center justify-between text-xs">
+                  <div className="mt-4 border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <button
                       onClick={() => handleToggleActive(filter)}
                       className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold transition-colors ${
@@ -305,8 +285,8 @@ export function AlertsView() {
         history.length > 0 ? (
           <div className="card overflow-hidden">
             <div className="overflow-x-auto scroll-thin">
-              <table className="w-full text-left text-xs">
-                <thead>
+              <table className="responsive-records history-records w-full text-left text-xs">
+                <caption className="sr-only">Historial de notificaciones</caption><thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase text-slate-400">
                     <th className="px-4 py-2.5">Filtro / Regla</th>
                     <th className="px-3 py-2.5">Convocatoria</th>
@@ -319,20 +299,20 @@ export function AlertsView() {
                 <tbody className="divide-y divide-slate-100">
                   {history.map((h) => (
                     <tr key={h.alert_id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-3 font-semibold text-brand-700">{h.filtro_nombre}</td>
-                      <td className="px-3 py-3">
+                      <td data-label="Búsqueda" className="px-4 py-3 font-semibold text-brand-700">{h.filtro_nombre}</td>
+                      <td data-label="Convocatoria" className="px-3 py-3">
                         <span className="font-mono font-bold text-slate-800">{h.codigo_seace}</span>
                         <p className="line-clamp-1 max-w-[280px] text-slate-500">{h.objeto}</p>
                       </td>
-                      <td className="px-3 py-3 text-slate-700">{h.entidad}</td>
-                      <td className="px-3 py-3">
+                      <td data-label="Entidad" className="px-3 py-3 text-slate-700">{h.entidad}</td>
+                      <td data-label="Rubro" className="px-3 py-3">
                         <RubroBadge rubro={h.rubro} />
                       </td>
-                      <td className="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">
+                      <td data-label="Monto" className="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">
                         {fmtPEN(h.monto_estimado)}
                       </td>
-                      <td className="px-3 py-3 text-slate-400 tabular-nums">
-                        {h.enviado_en.slice(0, 16).replace('T', ' ')}
+                      <td data-label="Notificación" className="px-3 py-3 text-slate-400 tabular-nums">
+                        {deadlinePresentation(h.enviado_en).label} · Perú
                       </td>
                     </tr>
                   ))}
@@ -346,6 +326,7 @@ export function AlertsView() {
           </div>
         )
       )}
+      </SectionTabs>
     </div>
   )
 }

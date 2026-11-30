@@ -1,3 +1,5 @@
+import {filterChips} from '../../lib/filterSummary.js'
+import Modal from '../ui/Modal.jsx'
 import {toApiFilters} from '../../lib/query.js'
 import { useState } from 'react'
 import { alertsApi } from '../../lib/api.js'
@@ -61,25 +63,19 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+    <Modal open={isOpen} onClose={onClose} label="Guardar búsqueda">
+      <div className="relative w-full max-w-md rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-600">
               <Icon name="bell" className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Guardar Búsqueda y Crear Alerta</h3>
-              <p className="text-[10px] text-slate-400">Notificaciones automáticas post-ETL</p>
+              <h3 className="text-sm font-bold text-slate-900">Guardar búsqueda</h3>
+              <p className="text-[10px] text-slate-400">Conserva tus criterios de búsqueda</p>
             </div>
           </div>
-          <button onClick={onClose} className="icon-btn h-8 w-8 text-slate-400 hover:text-slate-700">
+          <button onClick={onClose} className="icon-btn h-8 w-8 text-slate-400 hover:text-slate-700" aria-label="Cerrar ventana">
             <Icon name="x" className="h-4 w-4" />
           </button>
         </div>
@@ -91,21 +87,21 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
             </span>
             <p className="text-sm font-bold text-slate-900">¡Búsqueda guardada con éxito!</p>
             <p className="text-xs text-slate-500">
-              Recibirás alertas en <strong className="text-slate-800">{user?.email}</strong> cada vez que ingresen nuevas oportunidades.
+              Tu búsqueda quedó guardada. El envío de alertas a <strong className="text-slate-800">{user?.email}</strong> depende de la configuración del correo.
             </p>
           </div>
         ) : (
           <form onSubmit={handleSave} className="p-5 space-y-4">
             {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                 {error}
               </div>
             )}
 
             <div>
-              <label className="field-label mb-1">Nombre de la Búsqueda Guardada</label>
+              <label htmlFor="saved-search-name" className="field-label mb-1">Nombre de la Búsqueda Guardada</label>
               <input
-                type="text"
+                id="saved-search-name" type="text"
                 required
                 placeholder={defaultNombre()}
                 value={nombre}
@@ -120,21 +116,9 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
                 Criterios que se guardarán:
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {currentFilters.rubro && currentFilters.rubro !== 'todos' && (
-                  <span className="chip bg-indigo-50 text-indigo-700">Rubro: {currentFilters.rubro}</span>
-                )}
-                {currentFilters.tipoObjeto && currentFilters.tipoObjeto !== 'todos' && (
-                  <span className="chip bg-brand-50 text-brand-700">Tipo: {currentFilters.tipoObjeto}</span>
-                )}
-                {query && query.trim() && (
-                  <span className="chip bg-sky-50 text-sky-700">Texto: "{query.trim()}"</span>
-                )}
-                {currentFilters.estado && currentFilters.estado !== 'todos' && (
-                  <span className="chip bg-emerald-50 text-emerald-700">Estado: {currentFilters.estado}</span>
-                )}
-                {currentFilters.valorMin && (
-                  <span className="chip bg-slate-100 text-slate-700">Mín: S/ {Number(currentFilters.valorMin).toLocaleString()}</span>
-                )}
+                {filterChips(currentFilters).map(chip=><span key={chip.key} className="chip bg-brand-50 text-brand-700">{chip.label}</span>)}
+                {query?.trim()&&<span className="chip bg-sky-50 text-sky-700">Texto: {query.trim()}</span>}
+                {!filterChips(currentFilters).length&&!query?.trim()&&<p className="text-slate-600">Todos los procesos del alcance guardado, sin filtros adicionales.</p>}
               </div>
             </div>
 
@@ -142,13 +126,13 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
             <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
               <div>
                 <p className="text-xs font-bold text-slate-800">Alertas por Correo Electrónico</p>
-                <p className="text-[11px] text-slate-500">Enviar email cuando el cron detecte nuevas compras públicas</p>
+                <p className="text-[11px] text-slate-500">El envío depende de la configuración del servicio de correo.</p>
               </div>
               <input
-                type="checkbox"
+                                    aria-label="Activar alertas por correo" type="checkbox"
                 checked={alertasActivas}
                 onChange={(e) => setAlertasActivas(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                className="h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
             </div>
 
@@ -205,13 +189,13 @@ export function SaveFilterModal({ isOpen, onClose, currentFilters, query, onSave
                 {loading ? (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 ) : (
-                  'Guardar filtro y activar alertas'
+                  'Guardar búsqueda'
                 )}
               </button>
             </div>
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   )
 }

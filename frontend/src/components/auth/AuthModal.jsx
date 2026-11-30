@@ -1,3 +1,4 @@
+import Modal from '../ui/Modal.jsx'
 import { useState } from 'react'
 import { useAuth } from '../../store/AuthContext.jsx'
 import { Icon, LogoMark } from '../ui/Icon.jsx'
@@ -42,15 +43,8 @@ export function AuthModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity"
-        onClick={closeAuthModal}
-      />
-
-      {/* Modal Dialog */}
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+    <Modal open={isAuthModalOpen} onClose={closeAuthModal} label="Acceso a LicitLens">
+      <div className="relative w-full max-w-md rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         {/* Cabecera con Logo */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -62,7 +56,7 @@ export function AuthModal() {
           </div>
           <button
             onClick={closeAuthModal}
-            className="icon-btn h-8 w-8 text-slate-400 hover:text-slate-700"
+            className="icon-btn h-8 w-8 text-slate-400 hover:text-slate-700" aria-label="Cerrar ventana"
             title="Cerrar modal"
           >
             <Icon name="x" className="h-4 w-4" />
@@ -106,7 +100,7 @@ export function AuthModal() {
             </div>
           )}
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
               <Icon name="alert-triangle" className="h-4 w-4 flex-shrink-0 text-red-500 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -130,9 +124,9 @@ export function AuthModal() {
 
           {!isLogin && (
             <div>
-              <label className="field-label mb-1">Nombre o Razón Social</label>
+              <label htmlFor="auth-name" className="field-label mb-1">Nombre o Razón Social</label>
               <input
-                type="text"
+                id="auth-name" autoComplete="organization" type="text"
                 required
                 placeholder="Ej. Consorcio Tecnológico SAC"
                 value={nombre}
@@ -143,9 +137,9 @@ export function AuthModal() {
           )}
 
           <div>
-            <label className="field-label mb-1">Correo Electrónico</label>
+            <label htmlFor="auth-email" className="field-label mb-1">Correo Electrónico</label>
             <input
-              type="email"
+              id="auth-email" autoComplete="email" type="email"
               required
               placeholder="correo@ejemplo.com"
               value={email}
@@ -155,9 +149,9 @@ export function AuthModal() {
           </div>
 
           <div>
-            <label className="field-label mb-1">Contraseña</label>
+            <label htmlFor="auth-password" className="field-label mb-1">Contraseña</label>
             <input
-              type="password"
+              id="auth-password" type="password"
               required
               minLength={isLogin ? 1 : 8}
               maxLength={128}
@@ -222,7 +216,7 @@ export function AuthModal() {
           </p>
         </form>
       </div>
-    </div>
+    </Modal>
   )
 }
 

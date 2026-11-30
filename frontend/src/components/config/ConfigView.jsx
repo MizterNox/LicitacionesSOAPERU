@@ -90,7 +90,7 @@ export default function ConfigView() {
   }
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-5 p-4 md:p-6">
+    <div className="page-shell preferences-page">
       {/* Encabezado Principal */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -101,7 +101,7 @@ export default function ConfigView() {
             Preferencias de Búsqueda
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Personaliza las categorías visibles y los filtros iniciales para <strong className="text-slate-700">{user?.email}</strong>.
+            Personaliza las categorías visibles y los filtros iniciales para <strong className="break-words text-slate-700">{user?.email}</strong>.
           </p>
         </div>
         <button
@@ -115,7 +115,7 @@ export default function ConfigView() {
 
       {/* Categorías de Interés */}
       <section className="card p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Categorías de Contratación de Interés
@@ -133,9 +133,7 @@ export default function ConfigView() {
           {Object.entries(TIPOS_INFO).map(([key, info]) => {
             const active = tipos.includes(key)
             return (
-              <div
-                key={key}
-                onClick={() => handleToggleTipo(key)}
+              <label key={key}
                 className={`group relative flex flex-col justify-between rounded-xl border p-4 cursor-pointer transition-all duration-200 ${
                   active
                     ? `${info.borderActive} shadow-sm ring-1 ring-brand-500/20`
@@ -163,14 +161,14 @@ export default function ConfigView() {
                 <div className="mt-4 pt-3 border-t border-slate-100/80 flex items-center justify-between text-[11px] font-semibold text-slate-600">
                   <span>Incluir en mi vista</span>
                   <input
-                    type="checkbox"
+                    aria-label={`Incluir ${info.label}`} type="checkbox"
                     checked={active}
                     onChange={() => handleToggleTipo(key)}
-                    onClick={(e) => e.stopPropagation()}
+
                     className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                   />
                 </div>
-              </div>
+              </label>
             )
           })}
         </div>
@@ -249,9 +247,9 @@ export default function ConfigView() {
           <span className="text-[11px] text-slate-400">
             Puedes cambiar estos filtros en cualquier momento desde la barra superior de Oportunidades.
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {saveMessage && (
-              <span className="text-xs font-semibold text-emerald-600">{saveMessage.text}</span>
+              <span className="text-xs font-semibold text-emerald-600" role="status">{saveMessage.text}</span>
             )}
             <button
               type="button"

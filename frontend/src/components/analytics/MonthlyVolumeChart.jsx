@@ -85,7 +85,7 @@ export function MonthlyVolumeChart({ data, grupos, groupBy, onGroupByChange, mes
 
   return (
     <div className="card p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 mb-4">
+      <div className="chart-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 mb-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
@@ -121,7 +121,7 @@ export function MonthlyVolumeChart({ data, grupos, groupBy, onGroupByChange, mes
           </div>
 
           {/* Selector de meses */}
-          <select
+                      <select aria-label="Periodo de los gráficos"
             value={meses}
             onChange={(e) => onMesesChange(Number(e.target.value))}
             className="field h-7 appearance-none rounded-lg text-xs pr-6"
@@ -134,8 +134,8 @@ export function MonthlyVolumeChart({ data, grupos, groupBy, onGroupByChange, mes
       </div>
 
       {/* Gráfico */}
-      <div className="h-[300px] w-full overflow-x-auto scroll-thin">
-        <div className="h-full min-w-[280px]">
+      <div className="chart-canvas h-[300px] w-full overflow-x-auto scroll-thin">
+        <div className="h-full min-w-0">
           {data && data.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart

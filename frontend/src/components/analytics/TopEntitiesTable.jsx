@@ -18,21 +18,21 @@ export function TopEntitiesTable({ entidades }) {
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3">{!entidades?.length&&<p className="empty-message">No hay entidades con montos conocidos para este alcance.</p>}
         {(entidades || []).map((ent, idx) => {
           const ratio = Math.min(Math.round((ent.monto / maxMonto) * 100), 100)
           return (
             <div key={ent.entidad} className="group rounded-lg p-2 hover:bg-slate-50/80 transition-colors">
-              <div className="flex items-center justify-between text-xs mb-1.5">
+              <div className="flex flex-col gap-2 text-xs mb-1.5">
                 <div className="flex items-center gap-2 min-w-0 pr-2">
                   <span className="grid h-5 w-5 flex-shrink-0 place-items-center rounded-md bg-slate-100 text-[10px] font-bold text-slate-600">
                     {idx + 1}
                   </span>
-                  <span className="font-semibold text-slate-800 truncate" title={ent.entidad}>
+                  <span className="line-clamp-2 font-semibold text-slate-800" title={ent.entidad}>
                     {ent.entidad}
                   </span>
                 </div>
-                <div className="text-right flex-shrink-0">
+                <div className="flex flex-wrap items-baseline gap-2 pl-7">
                   <span className="font-bold text-slate-900 tabular-nums">{ent.monto==null?'N/D':fmtPEN(ent.monto,2)}</span>
                   <span className="text-[11px] text-slate-400 ml-1.5">({ent.count} proc.)</span>
                 </div>

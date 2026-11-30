@@ -1,3 +1,4 @@
+import SectionTabs from '../components/ui/SectionTabs.jsx'
 // Panel de Administración exclusivo (rol: admin) — /admin
 // Centraliza resumen operativo, categorías globales, sincronización SEACE/scoring y gestión de usuarios.
 
@@ -224,7 +225,7 @@ export default function AdminView() {
   const lastExec = cronStatus?.ultima_ejecucion
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 p-4 md:p-6">
+    <div className="page-shell admin-page">
       {/* Encabezado Principal */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -249,29 +250,7 @@ export default function AdminView() {
         </button>
       </div>
 
-      {/* Pestañas del Panel Admin */}
-      <div className="flex border-b border-slate-200 overflow-x-auto scroll-thin">
-        {[
-          { id: 'resumen', label: 'Resumen y Categorías Globales', icon: 'sliders' },
-          { id: 'seace', label: 'Sincronización SEACE y Scoring', icon: 'clock' },
-          { id: 'usuarios', label: `Gestión de Usuarios (${users.length})`, icon: 'users' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${
-              activeTab === tab.id
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Icon name={tab.icon} className="h-4 w-4" />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
+      <SectionTabs items={[{id:'resumen',label:'Resumen y categorías',icon:'sliders'},{id:'seace',label:'Sincronización SEACE',icon:'clock'},{id:'usuarios',label:`Usuarios (${users.length})`,icon:'users'}]} value={activeTab} onChange={setActiveTab} label="Sección de administración">
       {loading ? (
         <div className="card p-12 text-center text-slate-400">
           <span className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
@@ -283,7 +262,7 @@ export default function AdminView() {
           {activeTab === 'resumen' && (
             <div className="space-y-5">
               {/* KPIs operativos */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="analytics-metrics">
                 <article className="card p-4 sm:p-5">
                   <div className="flex items-start justify-between">
                     <p className="text-[13px] font-medium text-slate-500">Usuarios registrados</p>
@@ -301,7 +280,7 @@ export default function AdminView() {
 
                 <article className="card p-4 sm:p-5">
                   <div className="flex items-start justify-between">
-                    <p className="text-[13px] font-medium text-slate-500">Convocatorias activas</p>
+                    <p className="text-[13px] font-medium text-slate-500">Vigentes confirmados</p>
                     <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
                       <Icon name="inbox" className="h-4 w-4" />
                     </span>
@@ -348,7 +327,7 @@ export default function AdminView() {
 
               {/* Categorías Globales Habilitadas */}
               <div className="card p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">
                       Categorías Globales Habilitadas en la Plataforma
@@ -366,10 +345,8 @@ export default function AdminView() {
                   {Object.entries(TIPOS_INFO).map(([key, info]) => {
                     const active = tipos.includes(key)
                     return (
-                      <div
-                        key={key}
-                        onClick={() => handleToggleTipo(key)}
-                        className={`flex flex-col justify-between rounded-xl border p-4 cursor-pointer transition-all duration-200 ${
+                      <label key={key}
+                                className={`flex flex-col justify-between rounded-xl border p-4 cursor-pointer transition-all duration-200 ${
                           active
                             ? `${info.borderActive} shadow-sm ring-1 ring-brand-500/20`
                             : 'border-slate-200 bg-white hover:border-slate-300 opacity-70'
@@ -394,14 +371,14 @@ export default function AdminView() {
                         <div className="mt-4 pt-3 border-t border-slate-100/80 flex items-center justify-between text-[11px] font-semibold text-slate-600">
                           <span>Disponible en plataforma</span>
                           <input
-                            type="checkbox"
+                            aria-label={`Habilitar ${info.label}`} type="checkbox"
                             checked={active}
                             onChange={() => handleToggleTipo(key)}
-                            onClick={(e) => e.stopPropagation()}
+
                             className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                           />
                         </div>
-                      </div>
+                      </label>
                     )
                   })}
                 </div>
@@ -410,7 +387,7 @@ export default function AdminView() {
                   <span className="text-[11px] text-slate-400">
                     Debe permanecer al menos una categoría activa (por defecto Servicios para el enfoque TI).
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {tiposMessage && (
                       <span
                         className={`text-xs font-semibold ${
@@ -439,9 +416,9 @@ export default function AdminView() {
           {activeTab === 'seace' && (
             <div className="space-y-5">
               <CollectorPanel />
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-                <div className="card p-5 lg:col-span-2 space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="grid grid-cols-1 gap-5 2xl:grid-cols-3">
+                <div className="card p-5 2xl:col-span-2 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
                       <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <Icon name="sparkles" className="h-4 w-4 text-brand-600" />
@@ -581,7 +558,7 @@ export default function AdminView() {
                 {/* Planificador Automático */}
                 <div className="card p-5 space-y-3 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                       <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <Icon name="clock" className="h-4 w-4 text-emerald-600" />
                         {usesRemoteApi ? 'Programación en Windows' : 'Planificador del servidor'}
@@ -624,7 +601,7 @@ export default function AdminView() {
 
               {/* Bitácora de Auditoría */}
               <div className="card p-5 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <Icon name="file-text" className="h-4 w-4 text-brand-600" />
@@ -645,8 +622,8 @@ export default function AdminView() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto scroll-thin">
-                    <table className="w-full text-left text-xs">
-                      <thead>
+                    <table className="responsive-records history-records w-full text-left text-xs">
+                      <caption className="sr-only">Bitácora de ejecuciones</caption><thead>
                         <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                           <th className="py-2.5 px-3">Fecha y Hora</th>
                           <th className="py-2.5 px-3">Modalidad</th>
@@ -662,19 +639,19 @@ export default function AdminView() {
                       <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                         {cronHistory.map((item) => {
                           const d = new Date(item.iniciado_en)
-                          const fStr = d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-                          const hStr = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                          const fStr = d.toLocaleDateString('es-PE', {timeZone:'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' })
+                          const hStr = d.toLocaleTimeString('es-PE', {timeZone:'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit' })
                           const isOk = item.estado === 'COMPLETED'
                           const isPartial = item.estado === 'PARTIAL'
                           const isRunning = item.estado === 'RUNNING'
                           return (
                             <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="py-2.5 px-3 whitespace-nowrap">
+                              <td data-label="Fecha" className="py-2.5 px-3 whitespace-nowrap">
                                 <span className="font-bold text-slate-900">{fStr}</span>
                                 <span className="text-slate-400 ml-1.5">{hStr}</span>
                                 {item.collector_version === 2 && <p className="mt-1 text-[10px] text-slate-500">{item.paginas} página(s) · {item.detalles_consultados} detalle(s) · {item.pendientes === 0 ? '0 pendientes' : 'pendientes sin total oficial'}</p>}
                               </td>
-                              <td className="py-2.5 px-3">
+                              <td data-label="Modalidad" className="py-2.5 px-3">
                                 <span
                                   className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                     item.tipo_ejecucion === 'AUTOMATICO'
@@ -685,7 +662,7 @@ export default function AdminView() {
                                   {item.tipo_ejecucion === 'AUTOMATICO' ? 'Automática' : 'Manual'}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3">
+                              <td data-label="Estado" className="py-2.5 px-3">
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                     isOk ? 'bg-emerald-50 text-emerald-700' : isPartial ? 'bg-amber-50 text-amber-800' : isRunning ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
@@ -697,7 +674,7 @@ export default function AdminView() {
                                 {item.error && <p className="mt-1 text-[10px] text-red-700">{item.error}</p>}
                                 {item.advertencias_detalle > 0 && <p className="mt-1 text-[10px] text-amber-800">{item.advertencias_detalle} detalle(s) sin ampliar.</p>}
                               </td>
-                              <td className="py-2.5 px-3">
+                              <td data-label="Rubros" className="py-2.5 px-3">
                                 <div className="flex flex-wrap gap-1">
                                   {(item.objetos_procesados || []).map((obj) => (
                                     <span key={obj} className="chip bg-slate-100 text-slate-600 text-[10px]">
@@ -706,11 +683,11 @@ export default function AdminView() {
                                   ))}
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-right font-semibold text-slate-800">{item.total_extraidos}</td>
-                              <td className="py-2.5 px-3 text-right font-bold text-emerald-700">+{item.total_nuevos ?? '—'}</td>
-                              <td className="py-2.5 px-3 text-right">{item.total_actualizados ?? '—'}</td>
-                              <td className="py-2.5 px-3 text-right text-slate-500">{item.total_ignorados}</td>
-                              <td className="py-2.5 px-3 text-right text-slate-500">
+                              <td data-label="Extraídas" className="py-2.5 px-3 text-right font-semibold text-slate-800">{item.total_extraidos}</td>
+                              <td data-label="Nuevas" className="py-2.5 px-3 text-right font-bold text-emerald-700">+{item.total_nuevos ?? '—'}</td>
+                              <td data-label="Actualizadas" className="py-2.5 px-3 text-right">{item.total_actualizados ?? '—'}</td>
+                              <td data-label="Preservadas" className="py-2.5 px-3 text-right text-slate-500">{item.total_ignorados}</td>
+                              <td data-label="Duración" className="py-2.5 px-3 text-right text-slate-500">
                                 {item.duracion_segundos != null ? `${item.duracion_segundos}s` : '—'}
                               </td>
                             </tr>
@@ -755,7 +732,7 @@ export default function AdminView() {
               )}
 
               <div className="overflow-x-auto scroll-thin">
-                <table className="w-full min-w-[680px] text-left text-xs">
+                <table className="responsive-records w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       <th className="py-2.5 px-3">Usuario</th>
@@ -777,7 +754,7 @@ export default function AdminView() {
                         .join('')
                         .toUpperCase()
                       const createdStr = u.creado_en
-                        ? new Date(u.creado_en).toLocaleDateString('es-PE', {
+                        ? new Date(u.creado_en).toLocaleDateString('es-PE', {timeZone:'America/Lima',
                             day: '2-digit',
                             month: '2-digit',
                             year: 'numeric',
@@ -786,16 +763,16 @@ export default function AdminView() {
 
                       return (
                         <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-3">
+                          <td data-label="Usuario" className="py-3 px-3">
                             <div className="flex items-center gap-2.5">
                               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-700">
                                 {initials}
                               </span>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-bold text-slate-900 truncate">{u.nombre}</span>
+                                  <span className="font-bold text-slate-900" title={u.nombre}>{u.nombre}</span>
                                   {isSelf && (
-                                    <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
+                                    <span className="shrink-0 whitespace-nowrap rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
                                       Tú
                                     </span>
                                   )}
@@ -804,7 +781,7 @@ export default function AdminView() {
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-3">
+                          <td data-label="Rol" className="py-3 px-3">
                             <select
                               aria-label={`Rol de ${u.email}`}
                               value={u.rol}
@@ -816,7 +793,7 @@ export default function AdminView() {
                               <option value="admin">Administrador</option>
                             </select>
                           </td>
-                          <td className="py-3 px-3">
+                          <td data-label="Estado" className="py-3 px-3">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 u.activo ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
@@ -826,11 +803,11 @@ export default function AdminView() {
                               {u.activo ? 'Activa' : 'Inactiva'}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-right font-semibold tabular-nums text-slate-700">
+                          <td data-label="Búsquedas" className="py-3 px-3 text-right font-semibold tabular-nums text-slate-700">
                             {u.filtros_guardados ?? 0}
                           </td>
-                          <td className="py-3 px-3 text-slate-500 tabular-nums whitespace-nowrap">{createdStr}</td>
-                          <td className="py-3 px-3 text-right">
+                          <td data-label="Registro" className="py-3 px-3 text-slate-500 tabular-nums whitespace-nowrap">{createdStr}</td>
+                          <td data-label="Acción" className="py-3 px-3 text-right">
                             <button
                               type="button"
                               disabled={isSelf || busy}
@@ -855,6 +832,7 @@ export default function AdminView() {
           )}
         </>
       )}
+      </SectionTabs>
     </div>
   )
 }
